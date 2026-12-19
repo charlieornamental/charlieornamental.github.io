@@ -43,6 +43,7 @@ if("IntersectionObserver" in window){
   },{threshold:.12});
   revealEls.forEach(el=>io.observe(el));
 }else{revealEls.forEach(el=>el.classList.add("in"));}
+setTimeout(()=>revealEls.forEach(el=>el.classList.add("in")),1200);
 
 /* Back to top */
 const toTop=$("#toTop");
