@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payroll, Staff & Timecards | Charlie Ornamental LLC</title><meta name="description" content="Charlie Ornamental LLC — welding and ornamental iron in Upper Marlboro, MD. Custom railings, fences, gates, window guards, stairs and welding repair since 2005. Call (240) 690-5523.">
+<link rel="icon" href="images/logo.png"><link rel="stylesheet" href="style.css"></head><body>
+<header id="top"><a class="brandwrap" href="index.html"><img src="images/logo.png" alt="Charlie Ornamental LLC logo"><span class="brand">Charlie Ornamental LLC<small>Welding &amp; Ornamental Iron · Upper Marlboro, MD</small></span></a>
+<button id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">☰</button>
+<nav id="mainNav" aria-label="Main menu"><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="services.html">Services</a><a href="jobs.html">Jobs</a><a href="payroll.html" class=active>Payroll</a><a href="index.html#quote">Quote</a><a href="index.html#contact">Contact</a></nav></header>
+<section class="reveal"><h2>Payroll, Staff &amp; Timecards</h2>
+<p class="muted">Local calculate-and-export tools for Charlie Ornamental LLC — bi-weekly payroll, overtime after 40 hours/week at 1.5×. Everything runs on this device only and is saved in this browser. This is <strong>not</strong> tax payroll: no withholding, direct deposit, or filings — use an external payroll/tax provider to actually pay people.</p>
+<div class="btns"><a class="btn" href="#staff">Staff List</a><a class="btn alt" href="#timecards">Timecards</a><a class="btn alt" href="#payrollCalc">Payroll Calculator</a></div></section>
+
+<section id="staff" class="reveal"><h2>Staff List</h2>
+<form class="tool" id="staffForm"><div class="toolrow">
+<label>Name<input id="staffName" placeholder="Employee name" required></label>
+<label>Role<input id="staffRole" placeholder="Welder, Laborer..."></label>
+<label>Hourly Rate ($)<input id="staffRate" type="number" min="0" step="0.01" placeholder="25.00"></label></div>
+<button type="submit">Add Staff Member</button></form>
+<div class="tablewrap"><table id="staffTable"><thead><tr><th>Name</th><th>Role</th><th>Rate</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="muted" id="staffEmpty">No staff added yet — add your first staff member above.</p>
+<div class="btns"><button class="btn alt" id="staffCsv">Export Staff CSV</button>
+<button class="btn alt" id="staffToPayroll">Send Staff to Payroll ↓</button></div></section>
+
+<section id="timecards" class="reveal"><h2>Timecards</h2>
+<p class="muted">Enter daily hours for the week. Totals and overtime (over 40 hrs) calculate automatically.</p>
+<div class="tablewrap"><table id="timeTable"><thead><tr><th>Name</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th><th>Total</th><th>OT</th><th></th></tr></thead><tbody></tbody></table></div>
+<div class="btns"><button class="btn" id="addTimeRow">＋ Add Timecard Row</button>
+<button class="btn alt" id="timeCsv">Export Timecards CSV</button></div></section>
+
+<section id="payrollCalc" class="reveal"><h2>Bi-Weekly Payroll Calculator</h2>
+<p class="muted">Overtime after 40 hours in each week, paid at 1.5× the hourly rate. Gross pay only — no taxes or deductions.</p>
+<label class="payperiod">Pay period starting<input type="date" id="payStart"></label>
+<div class="tablewrap"><table id="payTable"><thead><tr><th>Name</th><th>Rate ($/hr)</th><th>Week 1 Hrs</th><th>Week 2 Hrs</th><th>Regular</th><th>Overtime</th><th>Gross Pay</th><th></th></tr></thead><tbody></tbody>
+<tfoot><tr><th colspan="6">Total Gross Payroll</th><th id="payGrand">$0.00</th><th></th></tr></tfoot></table></div>
+<div class="btns"><button class="btn" id="addPayRow">＋ Add Payroll Row</button>
+<button class="btn alt" id="payCsv">Export Payroll CSV</button>
+<button class="btn alt" id="payPrint">Print / Save PDF</button></div></section>
+<footer id="contact"><img src="images/logo.png" alt="Charlie Ornamental LLC logo">
+<p><strong>Charlie Ornamental LLC</strong><br>10712 Hollaway Drive, Upper Marlboro, MD 20772<br>
+<a href="tel:+12406905523">(240) 690-5523</a> · <a href="mailto:charles.ornamental@yahoo.com">charles.ornamental@yahoo.com</a></p>
+<div class="btns center">
+<a class="btn" href="tel:+12406905523">Call</a><a class="btn alt" href="sms:+12406905523">Text</a>
+<a class="btn alt" href="mailto:charles.ornamental@yahoo.com">Email</a>
+<button class="btn alt" data-copy="(240) 690-5523" data-copy-label="Phone number copied">Copy Phone</button>
+<button class="btn alt" data-copy="10712 Hollaway Dr, Upper Marlboro, MD 20772" data-copy-label="Address copied">Copy Address</button>
+<button class="btn alt" data-share>Share</button>
+<button class="btn alt" data-copy-link>Copy Link</button></div>
+<p class="footlinks">Fabricate, Weld and Install · <a href="https://www.angi.com/companylist/us/md/upper-marlboro/charlie-ornamental-llc-reviews-7748286.htm">Read our reviews on Angi</a> · <a href="payroll.html">Staff Payroll</a></p></footer>
+<button id="toTop" aria-label="Back to top" title="Back to top">↑</button>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="lightbox" hidden role="dialog" aria-label="Photo viewer">
+<button class="lb-close" aria-label="Close">✕</button><button class="lb-prev" aria-label="Previous photo">‹</button>
+<img id="lbImg" alt="Charlie Ornamental custom ironwork"><button class="lb-next" aria-label="Next photo">›</button>
+<p id="lbCount"></p></div>
+<script src="script.js"></script></body></html>
