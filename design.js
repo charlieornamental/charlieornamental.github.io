@@ -7,16 +7,16 @@ var $=function(id){return document.getElementById(id)};
 var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 var DESIGNS=[
- {id:'picket-rail',name:'Classic Picket Railing',kind:'picket',price:85,unit:'ft',blurb:'From $85 / linear ft'},
- {id:'horiz-rail',name:'Horizontal Rail Railing',kind:'horizontal',price:85,unit:'ft',blurb:'From $85 / linear ft'},
- {id:'scroll-rail',name:'Ornamental Scroll Railing',kind:'scroll',price:85,unit:'ft',blurb:'From $85 / linear ft'},
- {id:'cable-rail',name:'Cable Railing',kind:'cable',price:85,unit:'ft',blurb:'From $85 / linear ft'},
+ {id:'picket-rail',name:'Classic Picket Railing',kind:'picket',price:85,unit:'ft',blurb:'From $85 / linear ft',photo:'images/angi-work-18.jpg'},
+ {id:'horiz-rail',name:'Horizontal Rail Railing',kind:'horizontal',price:85,unit:'ft',blurb:'From $85 / linear ft',photo:'images/angi-work-17.jpg'},
+ {id:'scroll-rail',name:'Ornamental Scroll Railing',kind:'scroll',price:85,unit:'ft',blurb:'From $85 / linear ft',photo:'images/angi-work-25.jpg'},
+ {id:'cable-rail',name:'Cable Railing',kind:'cable',price:85,unit:'ft',blurb:'From $85 / linear ft',photo:'images/angi-work-11.jpg'},
  {id:'picket-fence',name:'Picket Fence',kind:'fence',price:65,unit:'ft',blurb:'From $65 / linear ft',photo:'images/google-work-6.jpg'},
  {id:'walk-gate',name:'Walk Gate',kind:'gate',price:950,unit:'each',blurb:'From $950',photo:'images/google-work-2.jpg'},
- {id:'drive-gate',name:'Driveway Gate',kind:'drivegate',price:2800,unit:'each',blurb:'From $2,800'},
+ {id:'drive-gate',name:'Driveway Gate',kind:'drivegate',price:2800,unit:'each',blurb:'From $2,800',photo:'images/angi-work-7.jpg'},
  {id:'window-guard',name:'Window Guard',kind:'window',price:350,unit:'each',blurb:'From $350',photo:'images/google-work-5.jpg'},
  {id:'security-door',name:'Security Door',kind:'door',price:1250,unit:'each',blurb:'From $1,250',photo:'images/google-work-3.jpg'},
- {id:'stair-rail',name:'Stair Handrail',kind:'stair',price:75,unit:'ft',blurb:'From $75 / ft · stairs from $4,500/flight'},
+ {id:'stair-rail',name:'Stair Handrail',kind:'stair',price:75,unit:'ft',blurb:'From $75 / ft · stairs from $4,500/flight',photo:'images/angi-work-20.jpg'},
  /* recreated from our own work photos — card thumbnail is the actual job photo */
  {id:'spiral',name:'Spiral Staircase',kind:'spiral',price:4500,unit:'flight',blurb:'From $4,500 / flight · demo, non-binding',photo:'images/c3bb54_0f8b3381fdc043d1a4472123599b1648.jpg',photo2:'images/google-work-4.jpg',star:true},
  {id:'straight-stairs',name:'Straight Metal Staircase',kind:'straight-stairs',price:4500,unit:'flight',blurb:'From $4,500 / flight · demo, non-binding',photo:'images/c3bb54_0be49505f2714e95b052240d05dd8f6c.jpg'},
