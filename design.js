@@ -29,7 +29,8 @@ var S={
  mode:'cal',pts:{cal:[],width:[],height:[],diag:[]},tapOrder:[],
  design:DESIGNS[0],finish:FINISHES[0],spacing:4,topRail:'flat',
  widthIn:120,heightIn:42,diagIn:0,measured:false,
- ocr:[],ocrSel:[],autoBox:null
+ ocr:[],ocrSel:[],autoBox:null,
+ fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100
 };
 function designById(id){for(var i=0;i<DESIGNS.length;i++)if(DESIGNS[i].id===id)return DESIGNS[i];return DESIGNS[0]}
 function fmtIn(inches){
@@ -47,6 +48,7 @@ function estimate(){
 function summaryText(){
  return S.design.name+' · '+S.finish.name+' · '+S.spacing+' in spacing · top rail: '+S.topRail+
   '\nWidth: '+fmtIn(S.widthIn)+' · Height: '+fmtIn(S.heightIn)+(S.diagIn?(' · Diagonal: '+fmtIn(S.diagIn)):'')+
+  '\nPlacement angle: about '+Math.round(placementAngleDeg())+' degrees (auto-fitted to photo)'+
   '\nDemo estimate (non-binding): '+money(estimate())+' — final quote after site visit.';
 }
 
@@ -73,6 +75,7 @@ function setPhoto(img,url){
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  $('scanMsg').textContent='Got it. Now tap Next: Measure — you will tap two points on your tape measure.';
  S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.ocr=[];S.ocrSel=[];S.autoBox=null;
+ S.fitQuad=null;S.fitManual=false;S.fitDirty=true;
  var ocrR=$('ocrResults');if(ocrR)ocrR.innerHTML='';var aiM=$('aiMsg');if(aiM)aiM.textContent='';
  drawMeasure();renderOverlay();
 }
@@ -160,7 +163,9 @@ function computeMeasures(){
  var mh=(parseFloat($('manHFt').value)||0)*12+(parseFloat($('manHIn').value)||0);
  if(mw>0)w=mw; if(mh>0)h=mh;
  S.measured=!!(w||h);
+ var prevW=S.widthIn,prevH=S.heightIn;
  if(w>0)S.widthIn=w; if(h>0)S.heightIn=h; S.diagIn=d;
+ if(!S.fitManual&&(Math.abs(S.widthIn-prevW)>0.01||Math.abs(S.heightIn-prevH)>0.01))S.fitDirty=true;
  var el=$('measureResult');
  if(!S.img&&!mw&&!mh){el.innerHTML='Scan or upload a photo in Step 1 first — or type width and height above.';return}
  if(!ppi&&!mw&&!mh){el.innerHTML='Tap <strong>two points on your tape measure</strong> first. That is how the software knows the real size.';return}
@@ -208,26 +213,27 @@ $('measureCanvas').addEventListener('pointerdown',function(e){
  var r=e.target.getBoundingClientRect();
  var p={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
  if(S.pts[S.mode].length>=2){S.pts[S.mode]=[];S.tapOrder=S.tapOrder.filter(function(m){return m!==S.mode})}
+ if(S.mode==='width'||S.mode==='height'||S.mode==='diag'){S.autoBox=null;S.fitManual=false}
  S.pts[S.mode].push(p);S.tapOrder.push(S.mode);
  if(S.pts[S.mode].length===2){
    var order=['cal','width','height'],i=order.indexOf(S.mode);
    if(i>-1&&i<2){var next=order[i+1];
      document.querySelectorAll('.modebtn').forEach(function(b){if(b.dataset.mode===next)b.click()});}
  }
- drawMeasure();
+ drawMeasure();buildModel();renderOverlay();
 });
 $('undoBtn').addEventListener('click',function(){
- var m=S.tapOrder.pop();if(m)S.pts[m].pop();drawMeasure();
+ var m=S.tapOrder.pop();if(m)S.pts[m].pop();S.fitManual=false;drawMeasure();buildModel();renderOverlay();
 });
 $('clearBtn').addEventListener('click',function(){
- S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];renderOcrChips();drawMeasure();
+ S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];S.fitQuad=null;S.fitManual=false;S.fitDirty=true;renderOcrChips();drawMeasure();buildModel();renderOverlay();
 });
 ['calInches','manWFt','manWIn','manHFt','manHIn'].forEach(function(id){
- $(id).addEventListener('input',function(){drawMeasure();buildModel();renderOverlay()});
+ $(id).addEventListener('input',function(){if(id!=='calInches')S.fitManual=false;drawMeasure();buildModel();renderOverlay()});
 });
 
 /* ---------- parametric front-view SVG (thumbnails + photo overlay) ---------- */
-function designSVG(kind,color,spacingIn,topRail,W,H){
+function designSVG(kind,color,spacingIn,topRail,W,H,opts){
  W=W||600;H=H||300;
  var c=color,sw=Math.max(4,W/110),x0=W*0.04,x1=W*0.96,yT=H*0.10,yB=H*0.94;
  var s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="design preview">';
@@ -287,14 +293,22 @@ function designSVG(kind,color,spacingIn,topRail,W,H){
    [0.3,0.55,0.8].forEach(function(f){line([dx0,H*f],[dx1,H*f])});
    s+='<circle cx="'+(dx1-W*0.045)+'" cy="'+(H*0.52)+'" r="'+(sw*1.7)+'" fill="#ffb347"/>';
  }else if(kind==='stair'){
-   var steps=7;
+   /* riseFrac/treadSlope compensate for the auto-fit quad angle so the
+      rail lands on the photo's stair slope and treads stay level */
+   var riseFrac=(opts&&typeof opts.riseFrac==='number')?opts.riseFrac:0.55;
+   var treadSlope=(opts&&typeof opts.treadSlope==='number')?opts.treadSlope:0;
+   var risePx=(yB-yT)*riseFrac,steps=7;
    for(var si=0;si<steps;si++){
-     var sx=x0+(x1-x0)*si/steps,sx2=x0+(x1-x0)*(si+1)/steps,sy=yB-(yB-yT)*0.55*si/steps;
-     line([sx,sy],[sx2,sy],'#8a8f98',sw*1.6);line([sx2,sy],[sx2,sy-(yB-yT)*0.55/steps],'#8a8f98',sw*1.2);
+     var sx=x0+(x1-x0)*si/steps,sx2=x0+(x1-x0)*(si+1)/steps,sy=yB-risePx*si/steps;
+     line([sx,sy],[sx2,sy+treadSlope*(sx2-sx)],'#8a8f98',sw*1.6);
+     line([sx2,sy+treadSlope*(sx2-sx)],[sx2,sy-risePx/steps+treadSlope*(sx2-sx)],'#8a8f98',sw*1.2);
    }
-   line([x0,yB-H*0.34],[x1,yT],c,sw*2.2);
-   xs.forEach(function(px){var f=(px-x0)/(x1-x0);line([px,yB-(yB-yT)*0.55*f],[px,yB-H*0.34-(yB-H*0.34-yT)*f])});
-   rect(x0-sw,yB-H*0.36,sw*2.2,H*0.36);rect(x1-sw*1.2,yT-sw,sw*2.2,yB-yT-(yB-yT)*0.55+sw);
+   var railBotY=yT+risePx;
+   line([x0,railBotY],[x1,yT],c,sw*2.2);
+   xs.forEach(function(px){var f=(px-x0)/(x1-x0);
+     line([px,yB-risePx*f],[px,railBotY-(railBotY-yT)*f])});
+   rect(x0-sw,railBotY-sw,sw*2.2,yB-railBotY+sw);
+   rect(x1-sw*1.2,yT-sw,sw*2.2,(yB-risePx)-yT+sw);
  }
  s+='</svg>';return s;
 }
@@ -306,7 +320,7 @@ function renderCatalog(){
    var b=document.createElement('button');b.type='button';
    b.className='designcard'+(S.design.id===d.id?' sel':'');
    b.innerHTML=designSVG(d.kind,S.finish.css,S.spacing,S.topRail,300,150)+'<h3>'+d.name+'</h3><p>'+d.blurb+'</p>';
-   b.addEventListener('click',function(){S.design=d;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
+   b.addEventListener('click',function(){S.design=d;S.fitManual=false;S.fitDirty=true;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
    g.appendChild(b);
  });
  var sw=$('swatches');sw.innerHTML='';
@@ -326,44 +340,330 @@ function renderDesignResult(){
 $('spacing').addEventListener('change',function(e){S.spacing=+e.target.value;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
 $('topRail').addEventListener('change',function(e){S.topRail=e.target.value;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
 
-/* ---------- step 4b: overlay on photo ---------- */
+/* ---------- step 4b: auto-fit overlay on photo ----------
+   The design is warped onto a 4-corner quad derived from the auto-detected
+   opening and/or the measured width/height line endpoints, using a true
+   perspective homography (CSS matrix3d). Corner pins readjust live. */
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function photoAspect(){
+ if(S.img&&S.img.naturalHeight)return S.img.naturalWidth/S.img.naturalHeight;
+ var w=$('overlayWrap');if(w&&w.clientHeight)return w.clientWidth/w.clientHeight;
+ return 4/3;
+}
+function quadCentroid(q){
+ var x=0,y=0;q.forEach(function(p){x+=p.x;y+=p.y});
+ return{x:x/q.length,y:y/q.length};
+}
+function edgeLenPx(a,b){ /* length in wrap-height units */
+ var asp=photoAspect(),dx=(b.x-a.x)*asp,dy=b.y-a.y;
+ return Math.sqrt(dx*dx+dy*dy);
+}
+function quadAspect(q){
+ var w=(edgeLenPx(q[0],q[1])+edgeLenPx(q[3],q[2]))/2;
+ var h=(edgeLenPx(q[0],q[3])+edgeLenPx(q[1],q[2]))/2;
+ return h>0?w/h:1;
+}
+function adjustQuadAspect(q){
+ /* scale vertical extent so average width:height matches measured inches */
+ var target=Math.max(S.widthIn,1)/Math.max(S.heightIn,1);
+ var cur=quadAspect(q);if(!cur||!isFinite(cur))return q;
+ var f=clamp(cur/target,0.35,2.8);
+ if(Math.abs(f-1)<0.02)return q;
+ var c=quadCentroid(q);
+ return q.map(function(p){return{x:p.x,y:clamp(c.y+(p.y-c.y)*f,-0.15,1.15)}});
+}
+function stairAngleDeg(){
+ if(S.pts.diag.length===2&&S.img){
+   var a=S.pts.diag[0],b=S.pts.diag[1],asp=photoAspect();
+   var dx=Math.abs((b.x-a.x)*asp),dy=Math.abs(b.y-a.y);
+   if(dx>0.001)return clamp(Math.atan2(dy,dx)*180/Math.PI,5,60);
+ }
+ return clamp(Math.atan2(Math.max(S.heightIn,1),Math.max(S.widthIn,1))*180/Math.PI,5,60);
+}
+function topEdgeAngleDeg(q){
+ var asp=photoAspect(),dx=(q[1].x-q[0].x)*asp,dy=q[1].y-q[0].y;
+ return Math.atan2(-dy,Math.max(dx,0.0001))*180/Math.PI;
+}
+function placementAngleDeg(){
+ if(S.design.kind==='stair')return stairAngleDeg();
+ return S.fitQuad?Math.abs(topEdgeAngleDeg(S.fitQuad)):0;
+}
+function defaultQuad(){
+ var asp=photoAspect(),qw=0.72;
+ var qh=qw*asp*Math.max(S.heightIn,1)/Math.max(S.widthIn,1);
+ if(qh>0.78){qh=0.78;qw=qh/asp*Math.max(S.widthIn,1)/Math.max(S.heightIn,1)}
+ qw=clamp(qw,0.18,0.92);qh=clamp(qh,0.12,0.86);
+ var cx=0.5,cy=0.54;
+ return[{x:cx-qw/2,y:cy-qh/2},{x:cx+qw/2,y:cy-qh/2},
+        {x:cx+qw/2,y:cy+qh/2},{x:cx-qw/2,y:cy+qh/2}];
+}
+function quadFromSegments(){
+ var asp=photoAspect(),w=S.pts.width,h=S.pts.height;
+ function ordered(pts,vertical){
+   var a=pts[0],b=pts[1];
+   if(vertical)return a.y<b.y?{top:a,bottom:b}:{top:b,bottom:a};
+   return a.x<b.x?{left:a,right:b}:{left:b,right:a};
+ }
+ if(w.length===2&&h.length===2){
+   var W=ordered(w,false),H=ordered(h,true);
+   var cx=(W.left.x+W.right.x+H.top.x+H.bottom.x)/4;
+   var cy=(W.left.y+W.right.y+H.top.y+H.bottom.y)/4;
+   var ux=(W.right.x-W.left.x)/2,uy=(W.right.y-W.left.y)/2;
+   var vx=(H.bottom.x-H.top.x)/2,vy=(H.bottom.y-H.top.y)/2; /* top -> bottom */
+   if(S.design.kind==='stair'&&S.pts.diag.length===2){
+     /* shear: top/bottom edges parallel to the stair slope (diagonal line),
+        sides stay vertical; total height still spans the measured height */
+     var ang=stairAngleDeg()*Math.PI/180;
+     var runDisp=Math.abs((W.right.x-W.left.x)*asp);
+     var slopeRise=runDisp*Math.tan(ang);
+     var totalH=Math.abs(H.bottom.y-H.top.y);
+     var sideH=Math.max(totalH*0.25,totalH-slopeRise);
+     var sx=(W.right.x-W.left.x)/2,sy=-slopeRise/2;
+     return adjustQuadAspect([
+       {x:cx-sx,y:cy-sy-sideH/2},{x:cx+sx,y:cy+sy-sideH/2},
+       {x:cx+sx,y:cy+sy+sideH/2},{x:cx-sx,y:cy-sy+sideH/2}]);
+   }
+   return adjustQuadAspect([
+     {x:cx-ux-vx,y:cy-uy-vy},{x:cx+ux-vx,y:cy+uy-vy},
+     {x:cx+ux+vx,y:cy+uy+vy},{x:cx-ux+vx,y:cy-uy+vy}]);
+ }
+ if(w.length===2){
+   var W2=ordered(w,false);
+   var cx2=(W2.left.x+W2.right.x)/2,cy2=(W2.left.y+W2.right.y)/2;
+   var ux2=(W2.right.x-W2.left.x)/2,uy2=(W2.right.y-W2.left.y)/2;
+   var wDisp=edgeLenPx(W2.left,W2.right);
+   var hDisp=wDisp*Math.max(S.heightIn,1)/Math.max(S.widthIn,1);
+   /* perpendicular in display space, pointing down */
+   var dxd=(W2.right.x-W2.left.x)*asp,dyd=W2.right.y-W2.left.y;
+   var dl=Math.sqrt(dxd*dxd+dyd*dyd)||1;
+   var px=-dyd/dl,py=dxd/dl;if(py<0){px=-px;py=-py}
+   var vx2=(px*hDisp/2)/asp,vy2=py*hDisp/2;
+   return[{x:cx2-ux2-vx2,y:cy2-uy2-vy2},{x:cx2+ux2-vx2,y:cy2+uy2-vy2},
+          {x:cx2+ux2+vx2,y:cy2+uy2+vy2},{x:cx2-ux2+vx2,y:cy2-uy2+vy2}];
+ }
+ if(h.length===2){
+   var H2=ordered(h,true);
+   var cx3=(H2.top.x+H2.bottom.x)/2,cy3=(H2.top.y+H2.bottom.y)/2;
+   var vx3=(H2.bottom.x-H2.top.x)/2,vy3=(H2.bottom.y-H2.top.y)/2;
+   var hDisp2=edgeLenPx(H2.top,H2.bottom);
+   var wDisp2=hDisp2*Math.max(S.widthIn,1)/Math.max(S.heightIn,1);
+   var dxd2=(H2.bottom.x-H2.top.x)*asp,dyd2=H2.bottom.y-H2.top.y;
+   var dl2=Math.sqrt(dxd2*dxd2+dyd2*dyd2)||1;
+   var px2=dyd2/dl2,py2=-dxd2/dl2;if(px2<0){px2=-px2;py2=-py2}
+   var ux3=(px2*wDisp2/2)/asp,uy3=py2*wDisp2/2;
+   return[{x:cx3-ux3-vx3,y:cy3-uy3-vy3},{x:cx3+ux3-vx3,y:cy3+uy3-vy3},
+          {x:cx3+ux3+vx3,y:cy3+uy3+vy3},{x:cx3-ux3+vx3,y:cy3-uy3+vy3}];
+ }
+ return null;
+}
+function deriveFitQuad(){
+ if(S.autoBox){
+   var b=S.autoBox;
+   return{quad:adjustQuadAspect([
+     {x:b.x0,y:b.y0},{x:b.x1,y:b.y0},{x:b.x1,y:b.y1},{x:b.x0,y:b.y1}]),
+     source:'auto-detected opening'};
+ }
+ var q=quadFromSegments();
+ if(q)return{quad:q,source:'your width and height lines'};
+ return{quad:defaultQuad(),source:'your measurements (scan + measure for an exact fit)'};
+}
+function fitMessage(t){var el=$('fitMsg');if(el)el.textContent=t}
+function autoFitDesign(force){
+ if(S.fitManual&&!force)return false;
+ var d=deriveFitQuad();
+ S.fitQuad=d.quad;S.fitSource=d.source;S.fitManual=false;S.fitDirty=false;
+ S.ovScalePrev=100;var sz=$('ovSize');if(sz)sz.value=100;
+ fitMessage('Auto-fitted to '+d.source+': '+fmtIn(S.widthIn)+' wide × '+fmtIn(S.heightIn)+
+   ' high'+(S.design.kind==='stair'?(', stair angle about '+Math.round(stairAngleDeg())+'°'):'')+
+   '. Drag the corner dots if it needs adjusting.');
+ return true;
+}
+function ensureFitQuad(){
+ if(!S.fitQuad||S.fitDirty)autoFitDesign(false);
+ if(!S.fitQuad){S.fitQuad=defaultQuad();S.fitSource='your measurements'}
+}
+/* homography:start — pure math, unit-tested by extracting this block */
+function solveHomography(srcW,srcH,dst){
+ /* H maps (0,0),(srcW,0),(srcW,srcH),(0,srcH) to dst[0..3] {x,y} */
+ var src=[[0,0],[srcW,0],[srcW,srcH],[0,srcH]];
+ var A=[],b=[];
+ for(var i=0;i<4;i++){
+   var x=src[i][0],y=src[i][1],u=dst[i].x,v=dst[i].y;
+   A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);
+   A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);
+ }
+ var n=8;
+ for(var col=0;col<n;col++){
+   var piv=col;
+   for(var r=col+1;r<n;r++)if(Math.abs(A[r][col])>Math.abs(A[piv][col]))piv=r;
+   if(Math.abs(A[piv][col])<1e-12)return null;
+   var tA=A[col];A[col]=A[piv];A[piv]=tA;
+   var tb=b[col];b[col]=b[piv];b[piv]=tb;
+   for(var r2=0;r2<n;r2++){
+     if(r2===col)continue;
+     var f=A[r2][col]/A[col][col];
+     for(var c2=col;c2<n;c2++)A[r2][c2]-=f*A[col][c2];
+     b[r2]-=f*b[col];
+   }
+ }
+ var h=[];for(var k=0;k<n;k++)h[k]=b[k]/A[k][k];
+ return[h[0],h[1],h[2],h[3],h[4],h[5],h[6],h[7],1];
+}
+function applyHomography(h,x,y){
+ var w=h[6]*x+h[7]*y+h[8];
+ return{x:(h[0]*x+h[1]*y+h[2])/w,y:(h[3]*x+h[4]*y+h[5])/w};
+}
+/* homography:end */
+function overlaySVGString(W){
+ W=W||900;
+ var H=Math.max(60,Math.round(W*Math.max(S.heightIn,1)/Math.max(S.widthIn,1)));
+ var opts=null;
+ if(S.design.kind==='stair'&&S.fitQuad){
+   var desired=stairAngleDeg()*Math.PI/180;
+   var quadAng=topEdgeAngleDeg(S.fitQuad)*Math.PI/180;
+   opts={
+     riseFrac:clamp((Math.tan(desired)-Math.tan(quadAng))*S.widthIn/Math.max(S.heightIn,1),0,0.78),
+     treadSlope:Math.tan(quadAng)
+   };
+ }
+ return{svg:designSVG(S.design.kind,S.finish.css,S.spacing,S.topRail,W,H,opts),w:W,h:H};
+}
 function renderOverlay(){
  var base=$('overlayBase'),ov=$('overlay');
  if(S.imgURL)base.src=S.imgURL;
  else base.src='images/c3bb54_3f3a20c1a6b541faa46510e4e035a10b.jpg';
- ov.innerHTML=designSVG(S.design.kind,S.finish.css,S.spacing,S.topRail,700,Math.max(160,700*S.heightIn/Math.max(S.widthIn,12)));
+ ensureFitQuad();
+ var made=overlaySVGString(900);
+ ov.innerHTML='<div class="overlayInner">'+made.svg+'</div>';
  applyOverlay();
 }
 function applyOverlay(){
- var ov=$('overlay');
- ov.style.width=$('ovSize').value+'%';
+ var ov=$('overlay'),wrap=$('overlayWrap');
+ if(!ov||!wrap)return;
+ ensureFitQuad();
+ var wrapW=wrap.clientWidth||900,wrapH=wrap.clientHeight||Math.round(wrapW/photoAspect());
+ var srcW=900,srcH=Math.max(60,Math.round(srcW*Math.max(S.heightIn,1)/Math.max(S.widthIn,1)));
+ ov.style.width=srcW+'px';ov.style.height=srcH+'px';
+ ov.style.left='0px';ov.style.top='0px';
  ov.style.opacity=$('ovOpacity').value/100;
- ov.style.transform='perspective(900px) rotateX('+$('ovTilt').value+'deg) rotateY('+$('ovTurn').value+'deg)';
+ var quadPx=S.fitQuad.map(function(p){return{x:p.x*wrapW,y:p.y*wrapH}});
+ var h=solveHomography(srcW,srcH,quadPx);
+ if(h){
+   ov.style.transform='matrix3d('+
+     h[0]+','+h[3]+',0,'+h[6]+','+
+     h[1]+','+h[4]+',0,'+h[7]+','+
+     '0,0,1,0,'+
+     h[2]+','+h[5]+',0,'+h[8]+')';
+ }
+ var inner=ov.querySelector('.overlayInner');
+ if(inner)inner.style.transform='perspective(900px) rotateX('+$('ovTilt').value+'deg) rotateY('+$('ovTurn').value+'deg)';
+ positionFitChrome(wrapW,wrapH);
 }
-['ovSize','ovOpacity','ovTilt','ovTurn'].forEach(function(id){$(id).addEventListener('input',applyOverlay)});
+function positionFitChrome(wrapW,wrapH){
+ var q=S.fitQuad;if(!q)return;
+ var poly=$('fitGuidePoly');
+ if(poly)poly.setAttribute('points',q.map(function(p){
+   return (p.x*100).toFixed(2)+','+(p.y*100).toFixed(2)}).join(' '));
+ document.querySelectorAll('.fitpin').forEach(function(pin){
+   var p=q[+pin.dataset.corner];if(!p)return;
+   pin.style.left=(p.x*100)+'%';pin.style.top=(p.y*100)+'%';
+ });
+ function mid(a,b){return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
+ var top=mid(q[0],q[1]),side=mid(q[1],q[2]);
+ var lw=$('fitLabelW'),lh=$('fitLabelH'),la=$('fitLabelA');
+ if(lw){lw.textContent=fmtIn(S.widthIn);lw.style.left=(top.x*100)+'%';lw.style.top=(top.y*100)+'%'}
+ if(lh){lh.textContent=fmtIn(S.heightIn);lh.style.left=(side.x*100)+'%';lh.style.top=(side.y*100)+'%';
+   var asp=photoAspect();
+   var ang=Math.atan2((q[2].y-q[1].y),(q[2].x-q[1].x)*asp)*180/Math.PI;
+   lh.style.transform='translate(10px,-50%) rotate('+clamp(ang-90,-60,60)+'deg)'}
+ if(la){
+   var angDeg=placementAngleDeg();
+   la.textContent=(S.design.kind==='stair'?'Stair angle ≈ ':'Angle ≈ ')+Math.round(angDeg)+'°';
+   la.style.left=(q[3].x*100)+'%';la.style.top=(q[3].y*100)+'%';
+ }
+}
+function scaleQuad(factor){
+ if(!S.fitQuad||!isFinite(factor)||factor<=0)return;
+ var c=quadCentroid(S.fitQuad);
+ S.fitQuad=S.fitQuad.map(function(p){
+   return{x:clamp(c.x+(p.x-c.x)*factor,-0.15,1.15),
+          y:clamp(c.y+(p.y-c.y)*factor,-0.15,1.15)}});
+}
+$('ovSize').addEventListener('input',function(e){
+ var v=+e.target.value,prev=S.ovScalePrev||100;
+ if(prev>0&&v!==prev){scaleQuad(v/prev);S.fitManual=true;
+   fitMessage('Size fine-tuned by hand. Tap Auto-Fit to snap back to your measurements.');}
+ S.ovScalePrev=v;applyOverlay();
+});
+['ovOpacity','ovTilt','ovTurn'].forEach(function(id){$(id).addEventListener('input',applyOverlay)});
+$('autoFitBtn').addEventListener('click',function(){
+ S.fitManual=false;
+ $('ovTilt').value=0;$('ovTurn').value=0;
+ autoFitDesign(true);renderOverlay();
+});
+$('resetFitBtn').addEventListener('click',function(){
+ S.fitManual=false;S.fitQuad=null;
+ $('ovSize').value=100;S.ovScalePrev=100;
+ $('ovTilt').value=0;$('ovTurn').value=0;$('ovOpacity').value=100;
+ autoFitDesign(true);renderOverlay();
+});
+/* drag whole design = move all four corners */
 (function(){
  var ov=$('overlay'),drag=null;
  ov.addEventListener('pointerdown',function(e){
-   var wrap=$('overlayWrap').getBoundingClientRect(),r=ov.getBoundingClientRect();
-   drag={dx:e.clientX-r.left,dy:e.clientY-r.top,wrap:wrap};
+   var wrap=$('overlayWrap').getBoundingClientRect();
+   drag={x:e.clientX,y:e.clientY,wrap:wrap,
+         quad:S.fitQuad?S.fitQuad.map(function(p){return{x:p.x,y:p.y}}):null};
    ov.setPointerCapture(e.pointerId);e.preventDefault();
  });
  ov.addEventListener('pointermove',function(e){
-   if(!drag)return;
-   var left=((e.clientX-drag.dx-drag.wrap.left)/drag.wrap.width)*100;
-   var top=((e.clientY-drag.dy-drag.wrap.top)/drag.wrap.height)*100;
-   ov.style.left=Math.max(-30,Math.min(85,left))+'%';
-   ov.style.top=Math.max(-20,Math.min(90,top))+'%';
+   if(!drag||!drag.quad)return;
+   var dx=(e.clientX-drag.x)/drag.wrap.width,dy=(e.clientY-drag.y)/drag.wrap.height;
+   S.fitQuad=drag.quad.map(function(p){
+     return{x:clamp(p.x+dx,-0.15,1.15),y:clamp(p.y+dy,-0.15,1.15)}});
+   S.fitManual=true;applyOverlay();
  });
  ['pointerup','pointercancel'].forEach(function(ev){ov.addEventListener(ev,function(){drag=null})});
 })();
+/* draggable corner pins = readjust afterwards, re-warp live */
+document.querySelectorAll('.fitpin').forEach(function(pin){
+ var drag=null;
+ pin.addEventListener('pointerdown',function(e){
+   drag={wrap:$('overlayWrap').getBoundingClientRect()};
+   pin.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();
+ });
+ pin.addEventListener('pointermove',function(e){
+   if(!drag||!S.fitQuad)return;
+   var i=+pin.dataset.corner;
+   S.fitQuad[i]={x:clamp((e.clientX-drag.wrap.left)/drag.wrap.width,-0.05,1.05),
+                 y:clamp((e.clientY-drag.wrap.top)/drag.wrap.height,-0.05,1.05)};
+   S.fitManual=true;applyOverlay();
+ });
+ ['pointerup','pointercancel'].forEach(function(ev){pin.addEventListener(ev,function(){
+   if(drag)fitMessage('Corner adjusted by hand — the design re-warped to match. Tap Auto-Fit to snap back to your measurements.');
+   drag=null;
+ })});
+ pin.addEventListener('keydown',function(e){
+   if(!S.fitQuad)return;
+   var step=e.shiftKey?0.02:0.005,i=+pin.dataset.corner,p=S.fitQuad[i],used=true;
+   if(e.key==='ArrowLeft')p.x-=step;else if(e.key==='ArrowRight')p.x+=step;
+   else if(e.key==='ArrowUp')p.y-=step;else if(e.key==='ArrowDown')p.y+=step;
+   else used=false;
+   if(used){e.preventDefault();p.x=clamp(p.x,-0.05,1.05);p.y=clamp(p.y,-0.05,1.05);
+     S.fitManual=true;applyOverlay()}
+ });
+});
+window.addEventListener('resize',function(){applyOverlay()});
+$('overlayBase').addEventListener('load',function(){applyOverlay()});
+
 
 /* ---------- quote / sheet / print ---------- */
 function renderQuote(){
  var el=$('quoteSummary');if(!el)return;
  el.innerHTML='<strong>Your design:</strong><br>'+summaryText().replace(/\n/g,'<br>');
  var dw=$('dimW'),dh=$('dimH'),dd=$('dimDesign');
- if(dw){dw.textContent='Width '+fmtIn(S.widthIn);dh.textContent='Height '+fmtIn(S.heightIn);dd.textContent=S.design.name+' · '+S.finish.name}
+ if(dw){dw.textContent='Width '+fmtIn(S.widthIn);dh.textContent='Height '+fmtIn(S.heightIn);dd.textContent=S.design.name+' · '+S.finish.name;
+   var da=$('dimA');if(da)da.textContent=(S.design.kind==='stair'?'Stair angle ≈ ':'Angle ≈ ')+Math.round(placementAngleDeg())+'°'}
 }
 $('quoteForm').addEventListener('submit',function(e){
  e.preventDefault();
@@ -374,44 +674,109 @@ $('quoteForm').addEventListener('submit',function(e){
  location.href='mailto:charles.ornamental@yahoo.com?subject='+encodeURIComponent('Design Studio Quote — '+S.design.name)+'&body='+encodeURIComponent(body);
 });
 $('printBtn').addEventListener('click',function(){window.print()});
+/* Draw an image into a destination quad with true perspective:
+   subdivide the source into a grid; each cell is two triangles, each
+   triangle affine-mapped from the homography. What you see on the photo
+   (auto-fitted quad) is exactly what the design sheet shows. */
+function drawWarpedImage(x,im,srcW,srcH,quad,alpha){
+ var h=solveHomography(srcW,srcH,quad);if(!h)return false;
+ var cols=28,rows=Math.max(10,Math.round(28*srcH/srcW));
+ function pt(u,v){return applyHomography(h,u*srcW,v*srcH)}
+ function tri(s0,s1,s2,d0,d1,d2){
+   var denom=(s1.x-s0.x)*(s2.y-s0.y)-(s2.x-s0.x)*(s1.y-s0.y);
+   if(Math.abs(denom)<1e-9)return;
+   var a=((d1.x-d0.x)*(s2.y-s0.y)-(d2.x-d0.x)*(s1.y-s0.y))/denom;
+   var b=((d1.y-d0.y)*(s2.y-s0.y)-(d2.y-d0.y)*(s1.y-s0.y))/denom;
+   var c=((s1.x-s0.x)*(d2.x-d0.x)-(s2.x-s0.x)*(d1.x-d0.x))/denom;
+   var d=((s1.x-s0.x)*(d2.y-d0.y)-(s2.x-s0.x)*(d1.y-d0.y))/denom;
+   var e=d0.x-a*s0.x-c*s0.y,f=d0.y-b*s0.x-d*s0.y;
+   x.save();
+   x.beginPath();x.moveTo(d0.x,d0.y);x.lineTo(d1.x,d1.y);x.lineTo(d2.x,d2.y);x.closePath();x.clip();
+   x.transform(a,b,c,d,e,f);
+   x.drawImage(im,0,0,srcW,srcH);
+   x.restore();
+ }
+ x.save();x.globalAlpha=alpha;
+ for(var r=0;r<rows;r++)for(var col=0;col<cols;col++){
+   var u0=col/cols,u1=(col+1)/cols,v0=r/rows,v1=(r+1)/rows;
+   var s00={x:u0*srcW,y:v0*srcH},s10={x:u1*srcW,y:v0*srcH},
+       s01={x:u0*srcW,y:v1*srcH},s11={x:u1*srcW,y:v1*srcH};
+   var d00=pt(u0,v0),d10=pt(u1,v0),d01=pt(u0,v1),d11=pt(u1,v1);
+   tri(s00,s10,s01,d00,d10,d01);
+   tri(s10,s11,s01,d10,d11,d01);
+ }
+ x.restore();
+ return true;
+}
+function sheetLabel(x,text,cx,cy,color){
+ x.save();x.font='bold 30px Arial';x.textAlign='center';
+ var tw=x.measureText(text).width+28;
+ x.fillStyle='rgba(0,0,0,.82)';
+ x.beginPath();
+ if(x.roundRect)x.roundRect(cx-tw/2,cy-24,tw,48,24);else x.rect(cx-tw/2,cy-24,tw,48);
+ x.fill();
+ x.strokeStyle=color;x.lineWidth=2;x.stroke();
+ x.fillStyle=color;x.fillText(text,cx,cy+11);
+ x.restore();
+}
 $('downloadSheet').addEventListener('click',function(){
+ ensureFitQuad();
  var W=1200,H=1500,c=document.createElement('canvas');c.width=W;c.height=H;
  var x=c.getContext('2d');
  x.fillStyle='#101216';x.fillRect(0,0,W,H);
- x.fillStyle='#fff';x.font='bold 44px Arial';x.fillText('Charlie Ornamental LLC — Design Sheet',50,70);
- x.font='28px Arial';x.fillStyle='#ffb347';x.fillText(S.design.name+' · '+S.finish.name,50,115);
+ x.fillStyle='#fff';x.font='bold 44px Arial';x.textAlign='left';
+ x.fillText('Charlie Ornamental LLC — Design Sheet',50,70);
+ x.font='28px Arial';x.fillStyle='#ffb347';
+ x.fillText(S.design.name+' · '+S.finish.name+' · auto-fitted to your photo',50,115);
+ /* photo area: contain-fit (whole photo, no crop) so quad coordinates match */
+ var box={x:50,y:150,w:1100,h:820},rect=box;
+ if(S.img){
+   var sc=Math.min(box.w/S.img.naturalWidth,box.h/S.img.naturalHeight);
+   var dw=S.img.naturalWidth*sc,dh=S.img.naturalHeight*sc;
+   rect={x:box.x+(box.w-dw)/2,y:box.y+(box.h-dh)/2,w:dw,h:dh};
+   x.fillStyle='#000';x.fillRect(box.x,box.y,box.w,box.h);
+   x.drawImage(S.img,rect.x,rect.y,rect.w,rect.h);
+ }else{
+   x.fillStyle='#23262e';x.fillRect(box.x,box.y,box.w,box.h);
+ }
+ var quad=S.fitQuad.map(function(p){
+   return{x:rect.x+p.x*rect.w,y:rect.y+p.y*rect.h}});
  function finish(){
-   x.fillStyle='#fff';x.font='30px Arial';
+   /* quad outline + dimension/angle labels, same as on-screen */
+   x.save();
+   x.strokeStyle='rgba(126,226,160,.95)';x.lineWidth=4;x.setLineDash([14,10]);
+   x.beginPath();x.moveTo(quad[0].x,quad[0].y);
+   for(var i=1;i<4;i++)x.lineTo(quad[i].x,quad[i].y);
+   x.closePath();x.stroke();x.setLineDash([]);
+   x.fillStyle='#ffb347';
+   quad.forEach(function(p){x.beginPath();x.arc(p.x,p.y,11,0,7);x.fill()});
+   x.restore();
+   sheetLabel(x,fmtIn(S.widthIn),(quad[0].x+quad[1].x)/2,
+     Math.max(box.y+30,(quad[0].y+quad[1].y)/2-34),'#7ee2a0');
+   sheetLabel(x,fmtIn(S.heightIn),
+     Math.min(box.x+box.w-90,(quad[1].x+quad[2].x)/2+78),
+     (quad[1].y+quad[2].y)/2,'#7ee2a0');
+   sheetLabel(x,(S.design.kind==='stair'?'Stair angle ≈ ':'Angle ≈ ')+
+     Math.round(placementAngleDeg())+'°',
+     quad[3].x,Math.min(box.y+box.h-30,quad[3].y+44),'#ffb347');
+   x.fillStyle='#fff';x.font='30px Arial';x.textAlign='left';
    var lines=summaryText().split('\n'),y=1030;
    lines.forEach(function(l){x.fillText(l,50,y);y+=44});
    x.fillStyle='#b9bec9';x.font='26px Arial';
-   x.fillText('Call (240) 690-5523 · charles.ornamental@yahoo.com',50,y+16);
-   x.fillText('10712 Hollaway Dr, Upper Marlboro, MD 20772',50,y+56);
+   x.fillText('Design auto-fitted to measured area at photo angle. Estimate — site visit confirms final measurements.',50,y+16);
+   x.fillText('Call (240) 690-5523 · charles.ornamental@yahoo.com',50,y+60);
+   x.fillText('10712 Hollaway Dr, Upper Marlboro, MD 20772',50,y+100);
    var a=document.createElement('a');a.download='charlie-ornamental-design-sheet.png';
    a.href=c.toDataURL('image/png');a.click();
  }
- function drawOverlayThenFinish(){
-   var svg=designSVG(S.design.kind,S.finish.css,S.spacing,S.topRail,1000,Math.max(220,1000*S.heightIn/Math.max(S.widthIn,12)));
-   var im=new Image();
-   im.onload=function(){
-     var ov=$('overlay'),wrap=$('overlayWrap');
-     var fx=parseFloat(ov.style.left||15)/100,fy=parseFloat(ov.style.top||35)/100,fw=parseFloat($('ovSize').value)/100;
-     x.globalAlpha=$('ovOpacity').value/100;
-     x.drawImage(im,50+fx*1100,150+fy*820,fw*1100,fw*1100*im.height/im.width);
-     x.globalAlpha=1;finish();
-   };
-   im.onerror=finish;
-   im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
- }
- if(S.img){
-   var sc=Math.max(1100/S.img.naturalWidth,820/S.img.naturalHeight);
-   var dw=S.img.naturalWidth*sc,dh=S.img.naturalHeight*sc;
-   x.save();x.beginPath();x.rect(50,150,1100,820);x.clip();
-   x.drawImage(S.img,50-(dw-1100)/2,150-(dh-820)/2,dw,dh);x.restore();
-   drawOverlayThenFinish();
- }else{
-   x.fillStyle='#23262e';x.fillRect(50,150,1100,820);drawOverlayThenFinish();
- }
+ var made=overlaySVGString(1200);
+ var im=new Image();
+ im.onload=function(){
+   drawWarpedImage(x,im,made.w,made.h,quad,$('ovOpacity').value/100);
+   finish();
+ };
+ im.onerror=finish;
+ im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(made.svg);
 });
 
 /* ---------- step 4a: parametric 3D model (Three.js) ---------- */
@@ -570,17 +935,20 @@ function buildModel(){
    handle.position.set(x1-0.4,H*0.5,0.24);g.add(handle);
    cyl(0.045,0.5,x1-0.4,H*0.5,0.14,brass,0,Math.PI/2);
  }else if(kind==='stair'){
-   var steps=8,rise=H*0.55/steps,run=W/steps,conc=new THREE.MeshStandardMaterial({color:0x8a8f98,roughness:0.9});
+   /* slope matches the photo: diagonal line if tapped, else height/width */
+   var riseTotal=clamp(Math.tan(stairAngleDeg()*Math.PI/180)*W,H*0.25,H*0.8);
+   var railBase=Math.max(0.6,H-riseTotal);
+   var steps=8,rise=riseTotal/steps,run=W/steps,conc=new THREE.MeshStandardMaterial({color:0x8a8f98,roughness:0.9});
    for(i=0;i<steps;i++){
      box(run,rise*(i+1),2.6,x0+run*(i+0.5),rise*(i+1)/2,-1.1,conc);
    }
-   var railLen=Math.sqrt(W*W+(H*0.55)*(H*0.55));
-   var rail=cyl(0.09,railLen,0,H*0.55/2+H*0.42,0.35,mat,Math.PI/2-Math.atan2(H*0.55,W));
+   var railLen=Math.sqrt(W*W+riseTotal*riseTotal);
+   var rail=cyl(0.09,railLen,0,railBase+riseTotal/2,0.35,mat,Math.PI/2-Math.atan2(riseTotal,W));
    for(i=0;i<=n;i++){px=x0+W*i/n;var f=i/n;
-     var baseY=H*0.55*f,topY=H*0.42+H*0.55*f;
+     var baseY=riseTotal*f,topY=railBase+riseTotal*f;
      box(0.09,Math.max(0.3,topY-baseY),0.09,px,(baseY+topY)/2,0.35);
    }
-   post(x0,H*0.48);var p2=box(0.22,H*0.55+H*0.45,0.22,x1,(H*0.55+H*0.45)/2,0.35);
+   post(x0,railBase+0.06);var p2=box(0.22,riseTotal+railBase,0.22,x1,(riseTotal+railBase)/2,0.35);
  }
  GL.dist=Math.max(13,Math.max(W,H)*1.65);
 }
@@ -700,6 +1068,7 @@ function pickOcr(i){
  }else if(S.ocrSel.length===1){
    aiMsg('Got '+S.ocr[i].value+'. Now tap one more tape number.');
  }
+ S.fitManual=false;S.fitDirty=true;
  renderOcrChips();drawMeasure();buildModel();renderOverlay();
 }
 $('ocrBtn').addEventListener('click',function(){
@@ -779,6 +1148,7 @@ function autoDetect(){
  S.pts.height=[{x:midX,y:box.y1},{x:midX,y:box.y0}];
  S.tapOrder=S.tapOrder.filter(function(m){return m!=='width'&&m!=='height'});
  S.tapOrder.push('width','width','height','height');
+ S.fitManual=false;S.fitDirty=true;
  drawMeasure();buildModel();renderOverlay();
  var weak=(score<1.6||bw>0.93||bh>0.93||bw<0.15||bh<0.12);
  var calNote=S.pts.cal.length===2?'':' Set your tape calibration (OCR or two tape taps) and the size calculates from these lines.';
@@ -847,7 +1217,7 @@ $('genBtn').addEventListener('click',function(){
      '<p class="genprice">'+money(variantEstimate(v.design))+' demo estimate</p>'+
      '<p>Tap to see it in 3D →</p>';
    b.addEventListener('click',function(){
-     S.design=v.design;S.finish=v.finish;S.spacing=v.spacing;S.topRail=v.topRail;
+     S.design=v.design;S.finish=v.finish;S.spacing=v.spacing;S.topRail=v.topRail;S.fitManual=false;S.fitDirty=true;
      $('spacing').value=String(v.spacing);$('topRail').value=v.topRail;
      $('finishName').textContent=v.finish.name;
      renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote();

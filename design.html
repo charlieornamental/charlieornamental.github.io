@@ -121,20 +121,34 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <h2>Step 4 — Your design in 3D</h2>
 <p class="muted">Drag to spin it. Pinch or scroll to zoom. It rebuilds live when you change the design, color, spacing, or measurements.</p>
 <canvas id="gl" aria-label="Interactive 3D model of your design"></canvas>
-<div class="dimbar"><span id="dimW">Width —</span><span id="dimH">Height —</span><span id="dimDesign">Design —</span></div>
+<div class="dimbar"><span id="dimW">Width —</span><span id="dimH">Height —</span><span id="dimA">Angle —</span><span id="dimDesign">Design —</span></div>
 <label class="toggle"><input type="checkbox" id="autoRotate"> Auto-rotate</label>
 <div class="btnrow"><button class="bigbtn alt" id="resetView">Reset View</button></div>
 
 <h2 style="margin-top:34px">See it on your photo</h2>
-<p class="muted">Drag the design to move it onto your porch, gate, window or door. Use the sliders to size it and tilt it so it sits right.</p>
+<p class="muted">The design <strong>auto-fits itself</strong> to your measured wall, opening or stairs — correct dimensions, correct angle. Drag the corner dots if it needs adjusting.</p>
+<div class="btnrow">
+<button class="bigbtn" id="autoFitBtn" type="button">Auto-Fit Design to Photo</button>
+<button class="bigbtn alt" id="resetFitBtn" type="button">Reset Auto-Fit</button>
+</div>
+<p class="muted" id="fitMsg" role="status">Auto-fit uses your detected area and tape measurements.</p>
 <div class="overlaywrap" id="overlayWrap">
 <img class="base" id="overlayBase" alt="Your scanned photo">
-<div id="overlay"></div>
+<div id="overlay" aria-label="Design fitted to your photo. Drag to move it."></div>
+<svg id="fitGuides" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon id="fitGuidePoly" points="15,35 85,35 85,80 15,80"/></svg>
+<div class="fitlabel" id="fitLabelW">Width —</div>
+<div class="fitlabel side" id="fitLabelH">Height —</div>
+<div class="fitlabel angle" id="fitLabelA">Angle —</div>
+<button class="fitpin" data-corner="0" type="button" aria-label="Adjust top left corner"></button>
+<button class="fitpin" data-corner="1" type="button" aria-label="Adjust top right corner"></button>
+<button class="fitpin" data-corner="2" type="button" aria-label="Adjust bottom right corner"></button>
+<button class="fitpin" data-corner="3" type="button" aria-label="Adjust bottom left corner"></button>
 </div>
-<label class="rangelabel">Size <input type="range" id="ovSize" min="20" max="140" value="70"></label>
+<p class="muted">Drag the corner dots if it needs adjusting. You can also drag the whole design. Measurements are estimates — final measurements are confirmed at the site visit.</p>
+<label class="rangelabel">Fine-tune size <input type="range" id="ovSize" min="40" max="160" value="100"></label>
 <label class="rangelabel">See-through <input type="range" id="ovOpacity" min="25" max="100" value="100"></label>
-<label class="rangelabel">Tilt up / down <input type="range" id="ovTilt" min="-35" max="35" value="0"></label>
-<label class="rangelabel">Turn left / right <input type="range" id="ovTurn" min="-45" max="45" value="0"></label>
+<label class="rangelabel">Fine-tune tilt up / down <input type="range" id="ovTilt" min="-35" max="35" value="0"></label>
+<label class="rangelabel">Fine-tune turn left / right <input type="range" id="ovTurn" min="-45" max="45" value="0"></label>
 
 <h2 style="margin-top:34px">Send it for a quote</h2>
 <div class="result" id="quoteSummary"></div>
