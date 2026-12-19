@@ -675,7 +675,7 @@ function overlaySVGString(W){
 function renderOverlay(){
  var base=$('overlayBase'),ov=$('overlay');
  if(S.imgURL)base.src=S.imgURL;
- else base.src='images/c3bb54_3f3a20c1a6b541faa46510e4e035a10b.jpg';
+ else base.src='images/angi-work-21.jpg';
  ensureFitQuad();
  var made=overlaySVGString(900);
  ov.innerHTML='<div class="overlayInner">'+made.svg+'</div>';
