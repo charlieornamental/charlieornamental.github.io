@@ -11,14 +11,14 @@ var DESIGNS=[
  {id:'horiz-rail',name:'Horizontal Rail Railing',kind:'horizontal',price:85,unit:'ft',blurb:'From $85 / linear ft'},
  {id:'scroll-rail',name:'Ornamental Scroll Railing',kind:'scroll',price:85,unit:'ft',blurb:'From $85 / linear ft'},
  {id:'cable-rail',name:'Cable Railing',kind:'cable',price:85,unit:'ft',blurb:'From $85 / linear ft'},
- {id:'picket-fence',name:'Picket Fence',kind:'fence',price:65,unit:'ft',blurb:'From $65 / linear ft'},
- {id:'walk-gate',name:'Walk Gate',kind:'gate',price:950,unit:'each',blurb:'From $950'},
+ {id:'picket-fence',name:'Picket Fence',kind:'fence',price:65,unit:'ft',blurb:'From $65 / linear ft',photo:'images/google-work-6.jpg'},
+ {id:'walk-gate',name:'Walk Gate',kind:'gate',price:950,unit:'each',blurb:'From $950',photo:'images/google-work-2.jpg'},
  {id:'drive-gate',name:'Driveway Gate',kind:'drivegate',price:2800,unit:'each',blurb:'From $2,800'},
- {id:'window-guard',name:'Window Guard',kind:'window',price:350,unit:'each',blurb:'From $350'},
- {id:'security-door',name:'Security Door',kind:'door',price:1250,unit:'each',blurb:'From $1,250'},
+ {id:'window-guard',name:'Window Guard',kind:'window',price:350,unit:'each',blurb:'From $350',photo:'images/google-work-5.jpg'},
+ {id:'security-door',name:'Security Door',kind:'door',price:1250,unit:'each',blurb:'From $1,250',photo:'images/google-work-3.jpg'},
  {id:'stair-rail',name:'Stair Handrail',kind:'stair',price:75,unit:'ft',blurb:'From $75 / ft · stairs from $4,500/flight'},
  /* recreated from our own work photos — card thumbnail is the actual job photo */
- {id:'spiral',name:'Spiral Staircase',kind:'spiral',price:4500,unit:'flight',blurb:'From $4,500 / flight · demo, non-binding',photo:'images/c3bb54_0f8b3381fdc043d1a4472123599b1648.jpg',star:true},
+ {id:'spiral',name:'Spiral Staircase',kind:'spiral',price:4500,unit:'flight',blurb:'From $4,500 / flight · demo, non-binding',photo:'images/c3bb54_0f8b3381fdc043d1a4472123599b1648.jpg',photo2:'images/google-work-4.jpg',star:true},
  {id:'straight-stairs',name:'Straight Metal Staircase',kind:'straight-stairs',price:4500,unit:'flight',blurb:'From $4,500 / flight · demo, non-binding',photo:'images/c3bb54_0be49505f2714e95b052240d05dd8f6c.jpg'},
  {id:'porch-railing',name:'Porch Steps Railing',kind:'porch',price:75,unit:'ft',blurb:'From $75 / ft · demo, non-binding',photo:'images/c3bb54_b8f4a74627a04440b1852ed224fe1e41.jpg'},
  {id:'steel-frame',name:'Structural Steel Frame / Beams',kind:'frame',price:0,unit:'custom',blurb:'Custom quote — call (240) 690-5523',photo:'images/c3bb54_f57d36edc71d48c5bfd044b9c5d374af.jpg'},
@@ -434,7 +434,9 @@ function designSVG(kind,color,spacingIn,topRail,W,H,opts){
 
 /* ---------- step 3: catalog ---------- */
 function cardThumb(d,finishCss,spacing,topRail){
- if(d.photo)return '<img class="designphoto" src="'+d.photo+'" alt="Our actual work: '+d.name+'" loading="lazy">'+
+ if(d.photo)return (d.photo2
+   ?'<span class="designphotos"><img class="designphoto" src="'+d.photo+'" alt="Our actual work: '+d.name+' in our shop" loading="lazy"><img class="designphoto" src="'+d.photo2+'" alt="Our actual work: '+d.name+' installed with balcony railings" loading="lazy"></span>'
+   :'<img class="designphoto" src="'+d.photo+'" alt="Our actual work: '+d.name+'" loading="lazy">')+
    (d.star?'<span class="starbadge">★ Our spiral staircase</span>':'<span class="starbadge">Our actual work</span>');
  return designSVG(d.kind,finishCss,spacing,topRail,300,150);
 }
