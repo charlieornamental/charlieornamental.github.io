@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jobs | Charlie Ornamental LLC</title><meta name="description" content="Charlie Ornamental LLC — welding and ornamental iron in Upper Marlboro, MD. Custom railings, fences, gates, window guards, stairs and welding repair since 2005. Call (240) 690-5523.">
+<link rel="icon" href="images/logo.png"><link rel="stylesheet" href="style.css"></head><body>
+<header><img src="images/logo.png" alt="Charlie Ornamental LLC logo"><div class="brand">Charlie Ornamental LLC<small>Welding &amp; Ornamental Iron · Upper Marlboro, MD</small></div><nav><a href="index.html">Home</a><a href="reviews.html">Reviews</a><a href="services.html">Services</a><a href="jobs.html" class="active">Jobs</a></nav></header>
+<section><h2>Job Listings</h2><div class="grid"><div class="card"><h3>Welder/Fabricator</h3><p class="muted">Maryland, USA</p><p><a href="#apply">Apply below ↓</a></p></div><div class="card"><h3>Project Manager</h3><p class="muted">Maryland, USA</p><p><a href="#apply">Apply below ↓</a></p></div><div class="card"><h3>Independent Contractor</h3><p class="muted">Maryland, USA</p><p><a href="#apply">Apply below ↓</a></p></div><div class="card"><h3>Marketing Associate</h3><p class="muted">San Francisco, CA, USA</p><p><a href="#apply">Apply below ↓</a></p></div><div class="card"><h3>Government Contractor</h3><p class="muted">Washington D.C., DC, USA</p><p><a href="#apply">Apply below ↓</a></p></div><div class="card"><h3>Laborer</h3><p class="muted">Washington D.C., DC, USA</p><p><a href="#apply">Apply below ↓</a></p></div></div></section>
+<section id="apply"><h2>Job Application</h2>
+<p class="muted">Please complete the form to apply for a position with us.</p>
+<form data-mailto="Job Application — Charlie Ornamental LLC">
+<label>First Name<input name="First Name" required></label>
+<label>Last Name<input name="Last Name" required></label>
+<label>Date of Birth<input name="Date of Birth" type="date"></label>
+<label>Email Address<input name="Email Address" type="email" required></label>
+<label>Phone<input name="Phone" type="tel" required></label>
+<label>Position Applying For<select name="Position Applying For"><option>Welder/Fabricator</option><option>Project Manager</option><option>Independent Contractor</option><option>Marketing Associate</option><option>Government Contractor</option><option>Laborer</option></select></label>
+<label>Available Start Date<input name="Available Start Date" type="date"></label>
+<label>Resume Link<input name="Resume Link" type="url" placeholder="Link to your resume"></label>
+<button type="submit">Submit Application</button></form></section>
+<footer><img src="images/logo.png" alt="Charlie Ornamental LLC logo">
+<p><strong>Charlie Ornamental LLC</strong><br>10712 Hollaway Drive, Upper Marlboro, MD 20772<br>
+<a href="tel:+12406905523">(240) 690-5523</a> · <a href="mailto:charles.ornamental@yahoo.com">charles.ornamental@yahoo.com</a></p>
+<p style="margin-top:10px">Fabricate, Weld and Install · <a href="https://www.angi.com/companylist/us/md/upper-marlboro/charlie-ornamental-llc-reviews-7748286.htm">Read our reviews on Angi</a></p></footer>
+<script>
+document.querySelectorAll('form[data-mailto]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();
+let lines=[];new FormData(f).forEach((v,k)=>lines.push(k+': '+v));
+location.href='mailto:charles.ornamental@yahoo.com?subject='+encodeURIComponent(f.dataset.mailto)+'&body='+encodeURIComponent(lines.join('\n'));f.reset();
+alert('Your email app will open with your message ready to send. Thanks for submitting!');}));
+</script></body></html>
