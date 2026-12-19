@@ -2,18 +2,23 @@
 <title>Design Studio — Scan, Measure &amp; 3D Design | Charlie Ornamental LLC</title>
 <meta name="description" content="Scan your house or project area, measure it with your tape measure in the photo, pick a Charlie Ornamental design, and see it in 3D and on your photo. Call (240) 690-5523.">
 <link rel="icon" href="images/logo.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="design.css"></head><body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <header id="top"><a class="brandwrap" href="index.html"><img src="images/logo.png" alt="Charlie Ornamental LLC logo"><span class="brand">Charlie Ornamental LLC<small>Welding &amp; Ornamental Iron · Upper Marlboro, MD</small></span></a>
-<button id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">☰</button>
-<nav id="mainNav" aria-label="Main menu"><a href="index.html">Home</a><a href="design.html" class=active>Design Studio</a><a href="reviews.html">Reviews</a><a href="services.html">Services</a><a href="jobs.html">Jobs</a><a href="payroll.html">Payroll</a><a href="index.html#quote">Quote</a><a href="index.html#contact">Contact</a></nav></header>
+<button id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><span aria-hidden="true">☰</span> Menu</button>
+<nav id="mainNav" aria-label="Main menu"><a href="index.html">Home</a><a href="design.html" class="active" aria-current="page">Design Studio</a><a href="reviews.html">Reviews</a><a href="services.html">Services</a><a href="jobs.html">Jobs</a><a href="payroll.html">Staff Payroll</a><a href="index.html#quote">Get a Quote</a><a href="index.html#contact">Contact</a></nav></header>
 
-<main class="studio">
+<main class="studio" id="main">
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true"> › </span><span aria-current="page">Design Studio</span></nav>
+<p class="page-intro">Scan your area, measure it, pick a design, and see it in 3D on your photo.</p>
+
 <h1>Design Studio</h1>
 <p class="lede"><strong>Scan it. Measure it. See your design in 3D — right on your house.</strong><br>
 Take a picture of your porch, yard, gate, window, door or stairs with your tape measure in it. We measure from the tape, you pick one of our designs, and the software builds it in 3D at your size.</p>
 <div class="note">Your photo stays on your phone. Nothing is uploaded. Measurements are estimates from the tape measure in your photo — final measurements are always confirmed at a site visit before we fabricate.</div>
 
+<p class="step-progress" id="stepProgress" aria-live="polite">Step 1 of 4 — Scan</p>
 <div class="steps" role="tablist" aria-label="Design steps">
-<button class="stepbtn active" data-step="1">1 · Scan</button>
+<button class="stepbtn active" data-step="1" aria-current="step">1 · Scan</button>
 <button class="stepbtn" data-step="2">2 · Measure</button>
 <button class="stepbtn" data-step="3">3 · Design</button>
 <button class="stepbtn" data-step="4">4 · 3D + Quote</button>
@@ -38,7 +43,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <button class="bigbtn" id="captureBtn">Capture Scan</button>
 <button class="bigbtn alt" id="stopScan">Cancel</button>
 </div>
-<p id="scanMsg" class="muted" role="status"></p>
+<p id="scanMsg" class="muted" role="status" aria-live="polite"></p>
 <canvas class="stage" id="photoCanvas" hidden></canvas>
 <div class="btnrow">
 <button class="bigbtn alt" id="sampleBtn">No photo handy? Try a sample</button>
@@ -51,13 +56,26 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <h2>Step 2 — Measure with your tape</h2>
 <p>First, tap <strong>two points on your tape measure</strong> in the photo and tell us the real distance between them. Then tap the ends of the <strong>width</strong> and <strong>height</strong> of your area. The software does the math from your tape.</p>
 <div class="aitools">
+<h3>Analyze my photo</h3>
+<p class="muted">The software looks at your photo and <strong>sees the door, the wall, the floor, windows and stairs</strong> — then arranges and auto-fits the design based on what it sees. It runs automatically when you scan, and every element it finds is labeled with how sure it is. Tap any element to fit the design there instead. Analysis runs on your phone; your photo is never uploaded.</p>
+<div class="btnrow">
+<button class="bigbtn" id="analyzeBtn" type="button">Analyze Photo</button>
+</div>
+<p class="muted" id="sceneMsg" role="status" aria-live="polite">Scan a photo and I will tell you what I see.</p>
+<div class="scenechips" id="sceneChips" aria-label="Elements found in your photo"></div>
+<div class="fields">
+<label>If no tape yet: door width to assume (inches)<input id="doorAssumeIn" type="number" inputmode="decimal" min="24" max="48" step="1" value="36"></label>
+<label>Railing height on wall / floor (inches)<input id="railHeightIn" type="number" inputmode="decimal" min="30" max="48" step="1" value="36"></label>
+</div>
+</div>
+<div class="aitools">
 <h3>Let the software help (optional)</h3>
 <p class="muted"><strong>Read Tape with OCR</strong> reads the printed numbers on your tape measure right in your browser — your photo stays on your phone, nothing is uploaded. <strong>Auto-Detect Area</strong> looks for the edges of your porch, gate, window or opening and suggests the width and height lines. You can always tap the points yourself instead — manual measuring works exactly the same.</p>
 <div class="btnrow">
 <button class="bigbtn" id="ocrBtn" type="button">Read Tape with OCR</button>
 <button class="bigbtn alt" id="detectBtn" type="button">Auto-Detect Area</button>
 </div>
-<p class="muted" id="aiMsg" role="status"></p>
+<p class="muted" id="aiMsg" role="status" aria-live="polite"></p>
 <div class="ocrchips" id="ocrResults" aria-label="Numbers OCR found on your tape"></div>
 </div>
 <div class="modebtns" id="modeBtns">
@@ -98,7 +116,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <select id="genStyle"><option value="classic">Classic</option><option value="modern">Modern / clean lines</option><option value="ornamental">Ornamental / decorative</option><option value="security">Security / strong</option></select></label>
 </div>
 <div class="btnrow"><button class="bigbtn" id="genBtn" type="button">Generate Designs For Me</button></div>
-<p class="muted" id="genMsg" role="status"></p>
+<p class="muted" id="genMsg" role="status" aria-live="polite"></p>
 <div class="designs genresults" id="genResults"></div>
 </div>
 <h3>Or pick from the full catalog</h3>
@@ -131,7 +149,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <button class="bigbtn" id="autoFitBtn" type="button">Auto-Fit Design to Photo</button>
 <button class="bigbtn alt" id="resetFitBtn" type="button">Reset Auto-Fit</button>
 </div>
-<p class="muted" id="fitMsg" role="status">Auto-fit uses your detected area and tape measurements.</p>
+<p class="muted" id="fitMsg" role="status" aria-live="polite">Auto-fit uses your detected area and tape measurements.</p>
 <div class="overlaywrap" id="overlayWrap">
 <img class="base" id="overlayBase" alt="Your scanned photo">
 <div id="overlay" aria-label="Design fitted to your photo. Drag to move it."></div>
@@ -145,6 +163,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <button class="fitpin" data-corner="3" type="button" aria-label="Adjust bottom left corner"></button>
 </div>
 <p class="muted">Drag the corner dots if it needs adjusting. You can also drag the whole design. Measurements are estimates — final measurements are confirmed at the site visit.</p>
+<label class="toggle"><input type="checkbox" id="sceneSheetLabels"> Show scene labels (door / wall / floor) on design sheet</label>
 <label class="rangelabel">Fine-tune size <input type="range" id="ovSize" min="40" max="160" value="100"></label>
 <label class="rangelabel">See-through <input type="range" id="ovOpacity" min="25" max="100" value="100"></label>
 <label class="rangelabel">Fine-tune tilt up / down <input type="range" id="ovTilt" min="-35" max="35" value="0"></label>
@@ -168,13 +187,18 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <p class="muted">Email opens your mail app addressed to charles.ornamental@yahoo.com with your design, measurements and demo estimate filled in. Attach your downloaded design sheet so we see it on your house. Or call <a href="tel:+12406905523">(240) 690-5523</a>.</p>
 </form>
 </section>
+<div class="wizard-nav" id="wizardNav" aria-label="Design Studio navigation">
+<button class="bigbtn alt" id="wizBack" type="button" disabled>← Back</button>
+<button class="bigbtn" id="wizNext" type="button">Next: Measure →</button>
+</div>
 </main>
 
 <footer id="contact"><img src="images/logo.png" alt="Charlie Ornamental LLC logo">
 <p><strong>Charlie Ornamental LLC</strong><br>10712 Hollaway Drive, Upper Marlboro, MD 20772<br>
 <a href="tel:+12406905523">(240) 690-5523</a> · <a href="mailto:charles.ornamental@yahoo.com">charles.ornamental@yahoo.com</a></p>
+<nav class="footnav" aria-label="Footer menu"><a href="index.html">Home</a><a href="design.html">Design Studio</a><a href="services.html">Services</a><a href="reviews.html">Reviews</a><a href="jobs.html">Jobs</a><a href="index.html#quote">Get a Quote</a></nav>
 <p style="margin-top:10px">Fabricate, Weld and Install · <a href="https://www.angi.com/companylist/us/md/upper-marlboro/charlie-ornamental-llc-reviews-7748286.htm">Read our reviews on Angi</a></p></footer>
-<button id="topBtn" aria-label="Back to top">↑</button>
+<button id="toTop" aria-label="Back to top" title="Back to top">↑<span class="sr-only">Back to top</span></button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="script.js"></script>
 <script src="design.js"></script>

@@ -81,3 +81,28 @@ input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
 .genresults .designcard{text-align:left}
 .genresults .why{color:var(--muted);font-size:.88rem;margin:6px 0}
 .genresults .genprice{color:var(--accent2);font-weight:900;font-size:1.05rem}
+
+/* scene analysis chips */
+.scenechips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.scenechip{min-height:56px;padding:10px 16px;border-radius:14px;border:2.5px solid var(--border);background:var(--panel2);color:var(--text);font-weight:900;font-size:1rem;cursor:pointer;transition:.2s;text-align:left}
+.scenechip:active{transform:scale(.97)}
+.scenechip.sel{background:rgba(255,179,71,.18);box-shadow:0 0 0 2px rgba(255,179,71,.45)}
+.scenechip small{display:block;font-size:.72rem;font-weight:700;color:var(--muted)}
+.scenedot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+
+/* ===== Usability pass: wizard navigation ===== */
+.step-progress{font-weight:900;font-size:1.08rem;margin:16px 0 0;color:var(--accent2)}
+.steps{position:sticky;top:var(--header-h);z-index:60;background:rgba(16,18,22,.97);border-bottom:1px solid var(--border);padding:10px 2px}
+.stepbtn{min-height:52px}
+.stepbtn.active{box-shadow:inset 0 0 0 2px #fff;text-decoration:underline;text-underline-offset:4px}
+.wizard-nav{position:sticky;bottom:0;z-index:70;display:flex;gap:10px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(16,18,22,.97) 28%)}
+.wizard-nav .bigbtn{flex:1;min-height:60px;font-size:1.12rem}
+.wizard-nav .bigbtn[disabled]{opacity:.4;cursor:not-allowed}
+.fields label{font-size:1rem}
+.fields input,.fields select,.fields textarea{min-height:52px}
+.designcard p{font-size:.95rem}
+.designcard{min-height:48px}
+.modebtn{min-height:52px}
+.fitpin{width:48px;height:48px}
+@media(max-width:640px){.fitpin{width:48px;height:48px}.fitlabel{font-size:.82rem}}
+@media print{.wizard-nav,.step-progress{display:none!important}}

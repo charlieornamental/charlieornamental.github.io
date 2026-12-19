@@ -17,14 +17,21 @@ if(menuBtn&&nav){
   menuBtn.addEventListener("click",()=>{
     const open=nav.classList.toggle("open");
     menuBtn.setAttribute("aria-expanded",open);
-    menuBtn.textContent=open?"✕":"☰";
+    menuBtn.innerHTML=open?'<span aria-hidden="true">✕</span> Close':'<span aria-hidden="true">☰</span> Menu';
+    menuBtn.setAttribute("aria-label",open?"Close menu":"Open menu");
   });
   $$("a",nav).forEach(a=>a.addEventListener("click",()=>{
-    nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.textContent="☰";
+    nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.setAttribute("aria-label","Open menu");menuBtn.innerHTML='<span aria-hidden="true">☰</span> Menu';
   }));
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&nav.classList.contains("open")){
+      nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");
+      menuBtn.setAttribute("aria-label","Open menu");
+      menuBtn.innerHTML='<span aria-hidden="true">☰</span> Menu';menuBtn.focus();
+    }});
   document.addEventListener("click",e=>{
     if(nav.classList.contains("open")&&!e.target.closest("header")){
-      nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.textContent="☰";
+      nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.setAttribute("aria-label","Open menu");menuBtn.innerHTML='<span aria-hidden="true">☰</span> Menu';
     }});
 }
 
@@ -221,7 +228,7 @@ if(staffTable){
     tbody.innerHTML="";
     staff.forEach((s,i)=>{
       const tr=document.createElement("tr");
-      tr.innerHTML="<td></td><td></td><td></td><td><button class='row-del' aria-label='Remove'>✕</button></td>";
+      tr.innerHTML="<td></td><td></td><td></td><td><button class='row-del' aria-label='Remove this row'>Remove</button></td>";
       tr.children[0].textContent=s.name;tr.children[1].textContent=s.role||"—";
       tr.children[2].textContent=s.rate?money(parseFloat(s.rate))+"/hr":"—";
       $(".row-del",tr).addEventListener("click",()=>{staff.splice(i,1);store.set("co_staff",staff);renderStaff();});
@@ -248,9 +255,10 @@ if(timeTable){
   function timeRow(data){
     data=data||{name:"",days:["","","","","","",""]};
     const tr=document.createElement("tr");
-    tr.innerHTML="<td><input type='text' placeholder='Name'></td>"+
-      data.days.map(()=>"<td><input type='number' min='0' step='0.25'></td>").join("")+
-      "<td class='t-total'>0</td><td class='t-ot'>0</td><td><button class='row-del' aria-label='Remove'>✕</button></td>";
+    var dayNames=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+    tr.innerHTML="<td><input type='text' placeholder='Name' aria-label='Employee name'></td>"+
+      data.days.map(function(d,i){return "<td><input type='number' min='0' step='0.25' aria-label='"+dayNames[i]+" hours'></td>"}).join("")+
+      "<td class='t-total'>0</td><td class='t-ot'>0</td><td><button class='row-del' aria-label='Remove this timecard row'>Remove</button></td>";
     const inputs=$$("input",tr);
     inputs[0].value=data.name;
     data.days.forEach((d,i)=>inputs[i+1].value=d);
@@ -295,12 +303,12 @@ if(payTable){
   function payRow(data){
     data=data||{name:"",rate:"",w1:"",w2:""};
     const tr=document.createElement("tr");
-    tr.innerHTML="<td><input type='text' placeholder='Name'></td>"+
-      "<td><input type='number' min='0' step='0.01' placeholder='25.00'></td>"+
-      "<td><input type='number' min='0' step='0.25'></td>"+
-      "<td><input type='number' min='0' step='0.25'></td>"+
+    tr.innerHTML="<td><input type='text' placeholder='Name' aria-label='Employee name'></td>"+
+      "<td><input type='number' min='0' step='0.01' placeholder='25.00' aria-label='Hourly rate in dollars'></td>"+
+      "<td><input type='number' min='0' step='0.25' aria-label='Week 1 hours'></td>"+
+      "<td><input type='number' min='0' step='0.25' aria-label='Week 2 hours'></td>"+
       "<td class='p-reg'>0</td><td class='p-ot'>0</td><td class='p-gross'><strong>$0.00</strong></td>"+
-      "<td><button class='row-del' aria-label='Remove'>✕</button></td>";
+      "<td><button class='row-del' aria-label='Remove this payroll row'>Remove</button></td>";
     const inputs=$$("input",tr);
     inputs[0].value=data.name;inputs[1].value=data.rate;inputs[2].value=data.w1;inputs[3].value=data.w2;
     function calc(){
