@@ -50,6 +50,16 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <section class="panel" id="panel2">
 <h2>Step 2 — Measure with your tape</h2>
 <p>First, tap <strong>two points on your tape measure</strong> in the photo and tell us the real distance between them. Then tap the ends of the <strong>width</strong> and <strong>height</strong> of your area. The software does the math from your tape.</p>
+<div class="aitools">
+<h3>Let the software help (optional)</h3>
+<p class="muted"><strong>Read Tape with OCR</strong> reads the printed numbers on your tape measure right in your browser — your photo stays on your phone, nothing is uploaded. <strong>Auto-Detect Area</strong> looks for the edges of your porch, gate, window or opening and suggests the width and height lines. You can always tap the points yourself instead — manual measuring works exactly the same.</p>
+<div class="btnrow">
+<button class="bigbtn" id="ocrBtn" type="button">Read Tape with OCR</button>
+<button class="bigbtn alt" id="detectBtn" type="button">Auto-Detect Area</button>
+</div>
+<p class="muted" id="aiMsg" role="status"></p>
+<div class="ocrchips" id="ocrResults" aria-label="Numbers OCR found on your tape"></div>
+</div>
 <div class="modebtns" id="modeBtns">
 <button class="modebtn active" data-mode="cal">1 · Tape Points</button>
 <button class="modebtn" data-mode="width">2 · Width</button>
@@ -78,6 +88,20 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <section class="panel" id="panel3">
 <h2>Step 3 — Pick your design</h2>
 <p class="muted">These are the designs Charlie Ornamental fabricates and installs. Tap one.</p>
+<div class="aitools">
+<h3>Generate designs for me</h3>
+<p class="muted">Tell us what it is for and the look you like. The software generates complete design options at your measurements — design, finish, spacing and demo price. Tap one to see it in 3D on your photo. Generated on your phone from our real design catalog.</p>
+<div class="fields">
+<label>What is it for?
+<select id="genUse"><option value="porch">Porch / deck railing</option><option value="stairs">Stairs</option><option value="fence">Fence line / yard</option><option value="gate">Gate opening</option><option value="driveway">Driveway</option><option value="window">Window</option><option value="door">Door</option></select></label>
+<label>Style you like
+<select id="genStyle"><option value="classic">Classic</option><option value="modern">Modern / clean lines</option><option value="ornamental">Ornamental / decorative</option><option value="security">Security / strong</option></select></label>
+</div>
+<div class="btnrow"><button class="bigbtn" id="genBtn" type="button">Generate Designs For Me</button></div>
+<p class="muted" id="genMsg" role="status"></p>
+<div class="designs genresults" id="genResults"></div>
+</div>
+<h3>Or pick from the full catalog</h3>
 <div class="designs" id="designGrid"></div>
 <h3>Finish / Color</h3>
 <div class="swatches" id="swatches"></div>

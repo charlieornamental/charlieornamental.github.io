@@ -28,7 +28,8 @@ var S={
  img:null,imgURL:null,stream:null,
  mode:'cal',pts:{cal:[],width:[],height:[],diag:[]},tapOrder:[],
  design:DESIGNS[0],finish:FINISHES[0],spacing:4,topRail:'flat',
- widthIn:120,heightIn:42,diagIn:0,measured:false
+ widthIn:120,heightIn:42,diagIn:0,measured:false,
+ ocr:[],ocrSel:[],autoBox:null
 };
 function designById(id){for(var i=0;i<DESIGNS.length;i++)if(DESIGNS[i].id===id)return DESIGNS[i];return DESIGNS[0]}
 function fmtIn(inches){
@@ -71,7 +72,8 @@ function setPhoto(img,url){
  c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  $('scanMsg').textContent='Got it. Now tap Next: Measure — you will tap two points on your tape measure.';
- S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];
+ S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.ocr=[];S.ocrSel=[];S.autoBox=null;
+ var ocrR=$('ocrResults');if(ocrR)ocrR.innerHTML='';var aiM=$('aiMsg');if(aiM)aiM.textContent='';
  drawMeasure();renderOverlay();
 }
 function loadFile(file){
@@ -198,6 +200,7 @@ function drawMeasure(){
      x.fillStyle='#fff';x.fillText(label,mx,my-16);
    }
  });
+ drawAIOverlay(x,c);
  computeMeasures();
 }
 $('measureCanvas').addEventListener('pointerdown',function(e){
@@ -217,7 +220,7 @@ $('undoBtn').addEventListener('click',function(){
  var m=S.tapOrder.pop();if(m)S.pts[m].pop();drawMeasure();
 });
 $('clearBtn').addEventListener('click',function(){
- S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];drawMeasure();
+ S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];renderOcrChips();drawMeasure();
 });
 ['calInches','manWFt','manWIn','manHFt','manHIn'].forEach(function(id){
  $(id).addEventListener('input',function(){drawMeasure();buildModel();renderOverlay()});
@@ -581,6 +584,280 @@ function buildModel(){
  }
  GL.dist=Math.max(13,Math.max(W,H)*1.65);
 }
+
+
+/* ---------- OCR tape reading + auto-detect + design generator ----------
+   All on-device: OCR (Tesseract.js, lazily loaded) and edge detection run
+   in the browser. Photo is never uploaded. Manual measuring always works. */
+function drawAIOverlay(x,c){
+ if(S.autoBox){
+   var b=S.autoBox;x.save();
+   x.strokeStyle='#7ee2a0';x.lineWidth=Math.max(3,c.width/280);x.setLineDash([16,10]);
+   x.strokeRect(b.x0*c.width,b.y0*c.height,(b.x1-b.x0)*c.width,(b.y1-b.y0)*c.height);
+   x.setLineDash([]);x.fillStyle='rgba(0,0,0,.75)';
+   var lab='Auto-detected area — tap Width/Height to adjust';
+   x.font='bold '+Math.max(16,c.width/48)+'px Arial';
+   var tw=x.measureText(lab).width+22;
+   x.fillRect(Math.max(4,b.x0*c.width),Math.max(4,b.y0*c.height-44),tw,36);
+   x.fillStyle='#7ee2a0';x.textAlign='left';x.fillText(lab,Math.max(15,b.x0*c.width+11),Math.max(28,b.y0*c.height-19));
+   x.restore();
+ }
+ S.ocr.forEach(function(o,i){
+   var sel=S.ocrSel.indexOf(i)>-1;
+   x.save();
+   x.strokeStyle=sel?'#ffb347':'rgba(255,179,71,.75)';x.lineWidth=sel?5:3;
+   x.strokeRect(o.x0*c.width,o.y0*c.height,(o.x1-o.x0)*c.width,(o.y1-o.y0)*c.height);
+   x.fillStyle=sel?'#ffb347':'rgba(0,0,0,.8)';
+   x.beginPath();x.arc(o.cx*c.width,o.cy*c.height,Math.max(15,c.width/55),0,7);x.fill();
+   x.fillStyle=sel?'#1a1206':'#ffb347';x.font='bold '+Math.max(15,c.width/52)+'px Arial';x.textAlign='center';
+   x.fillText(String(o.value),o.cx*c.width,o.cy*c.height+6);
+   x.restore();
+ });
+}
+function aiMsg(t){var el=$('aiMsg');if(el)el.textContent=t}
+
+/* --- OCR: lazy-load Tesseract.js only on demand --- */
+var tessPromise=null;
+function loadTesseract(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(tessPromise)return tessPromise;
+ tessPromise=new Promise(function(resolve,reject){
+   var sc=document.createElement('script');
+   sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+   sc.onload=function(){window.Tesseract?resolve(window.Tesseract):reject(new Error('OCR library did not load'))};
+   sc.onerror=function(){tessPromise=null;reject(new Error('OCR library could not be downloaded'))};
+   document.head.appendChild(sc);
+ });
+ return tessPromise;
+}
+function enhancedCanvas(){
+ /* upscale + grayscale + contrast stretch: printed tape numbers read best big and sharp */
+ var img=S.img,targetW=Math.min(2200,Math.max(1400,img.naturalWidth));
+ var scale=targetW/img.naturalWidth;
+ var c=document.createElement('canvas');
+ c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);
+ var x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+ try{
+   var d=x.getImageData(0,0,c.width,c.height),px=d.data,min=255,max=0,i,g;
+   var grays=new Uint8ClampedArray(c.width*c.height);
+   for(i=0;i<grays.length;i++){g=0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2];grays[i]=g;if(g<min)min=g;if(g>max)max=g}
+   var range=Math.max(1,max-min);
+   for(i=0;i<grays.length;i++){g=Math.max(0,Math.min(255,(grays[i]-min)*255/range));px[i*4]=px[i*4+1]=px[i*4+2]=g}
+   x.putImageData(d,0,0);
+ }catch(e){/* tainted/oversize: OCR the plain upscale */}
+ return c;
+}
+function parseOcrWords(data,canvasW,canvasH){
+ var words=(data&&data.words)||[];
+ if(!words.length&&data&&data.blocks){
+   data.blocks.forEach(function(b){(b.paragraphs||[]).forEach(function(pa){(pa.lines||[]).forEach(function(l){(l.words||[]).forEach(function(w){words.push(w)})})})});
+ }
+ var out=[];
+ words.forEach(function(w){
+   var m=String(w.text||'').replace(/[^0-9]/g,'');
+   if(!m)return;
+   var v=parseInt(m,10);
+   if(!(v>=1&&v<=999))return;
+   if(typeof w.confidence==='number'&&w.confidence<25)return;
+   var bb=w.bbox;if(!bb)return;
+   var o={value:v,conf:Math.round(w.confidence||0),
+     x0:bb.x0/canvasW,y0:bb.y0/canvasH,x1:bb.x1/canvasW,y1:bb.y1/canvasH};
+   o.cx=(o.x0+o.x1)/2;o.cy=(o.y0+o.y1)/2;
+   /* drop near-duplicates (same number, same spot) */
+   for(var i=0;i<out.length;i++){
+     if(out[i].value===v&&Math.abs(out[i].cx-o.cx)<0.03&&Math.abs(out[i].cy-o.cy)<0.03)return;
+   }
+   out.push(o);
+ });
+ out.sort(function(a,b){return a.cx-b.cx||a.cy-b.cy});
+ return out.slice(0,24);
+}
+function renderOcrChips(){
+ var wrap=$('ocrResults');if(!wrap)return;wrap.innerHTML='';
+ S.ocr.forEach(function(o,i){
+   var b=document.createElement('button');b.type='button';
+   b.className='ocrchip'+(S.ocrSel.indexOf(i)>-1?' sel':'');
+   b.innerHTML=o.value+'<small>tap to use</small>';
+   b.addEventListener('click',function(){pickOcr(i)});
+   wrap.appendChild(b);
+ });
+}
+function pickOcr(i){
+ var at=S.ocrSel.indexOf(i);
+ if(at>-1)S.ocrSel.splice(at,1);
+ else{S.ocrSel.push(i);if(S.ocrSel.length>2)S.ocrSel.shift()}
+ if(S.ocrSel.length===2){
+   var a=S.ocr[S.ocrSel[0]],b=S.ocr[S.ocrSel[1]];
+   var diff=Math.abs(b.value-a.value);
+   if(diff<1){aiMsg('Those two numbers are the same — pick two different tape numbers, like 12 and 24.');}
+   else{
+     S.pts.cal=[{x:a.cx,y:a.cy},{x:b.cx,y:b.cy}];
+     S.tapOrder=S.tapOrder.filter(function(m){return m!=='cal'});S.tapOrder.push('cal','cal');
+     $('calInches').value=diff;
+     aiMsg('Calibration set from your tape: '+a.value+' to '+b.value+' = '+diff+' inches. Now tap the width and height ends — or tap Auto-Detect Area.');
+     document.querySelectorAll('.modebtn').forEach(function(x){if(x.dataset.mode==='width')x.click()});
+   }
+ }else if(S.ocrSel.length===1){
+   aiMsg('Got '+S.ocr[i].value+'. Now tap one more tape number.');
+ }
+ renderOcrChips();drawMeasure();buildModel();renderOverlay();
+}
+$('ocrBtn').addEventListener('click',function(){
+ if(!S.img){aiMsg('Scan or upload a photo in Step 1 first — with your tape measure stretched out in it.');return}
+ var btn=$('ocrBtn');btn.disabled=true;
+ aiMsg('Loading the OCR reader… (first time only, needs internet for the reader itself — your photo still stays on your phone)');
+ loadTesseract().then(function(Tesseract){
+   var c=enhancedCanvas();
+   aiMsg('Reading the numbers on your tape…');
+   return Tesseract.recognize(c,'eng',{
+     tessedit_char_whitelist:'0123456789',
+     logger:function(m){
+       if(m&&m.status==='recognizing text'&&typeof m.progress==='number')
+         aiMsg('Reading the numbers on your tape… '+Math.round(m.progress*100)+'%');
+     }
+   }).then(function(res){return{res:res,c:c}});
+ }).then(function(out){
+   btn.disabled=false;
+   S.ocr=parseOcrWords(out.res.data,out.c.width,out.c.height);
+   S.ocrSel=[];renderOcrChips();drawMeasure();
+   if(S.ocr.length>=2){
+     aiMsg('OCR found these tape numbers: '+S.ocr.map(function(o){return o.value}).join(', ')+'. Tap any two (for example 12 and 24) and calibration sets itself.');
+   }else if(S.ocr.length===1){
+     aiMsg('OCR could only read one number ('+S.ocr[0].value+'). It reads printed tape numbers best when they are large, sharp and straight. Tap your two tape points by hand below — that works just as well.');
+   }else{
+     aiMsg('OCR could not read numbers on the tape in this photo. Bigger, sharper, straighter tape numbers read best. No problem — tap your two tape points by hand below.');
+   }
+ }).catch(function(){
+   btn.disabled=false;
+   aiMsg('The OCR reader could not load (it needs internet the first time). Manual measuring below works exactly the same — tap your two tape points.');
+ });
+});
+
+/* --- Auto-detect opening: Sobel edges + dominant line scan --- */
+function autoDetect(){
+ if(!S.img){aiMsg('Scan or upload a photo in Step 1 first.');return}
+ var W=320,H=Math.max(80,Math.round(320*S.img.naturalHeight/S.img.naturalWidth));
+ var c=document.createElement('canvas');c.width=W;c.height=H;
+ var x=c.getContext('2d');x.drawImage(S.img,0,0,W,H);
+ var px;
+ try{px=x.getImageData(0,0,W,H).data}catch(e){aiMsg('Auto-detect could not read this photo. Tap width and height by hand below.');return}
+ var gray=new Float32Array(W*H),i;
+ for(i=0;i<W*H;i++)gray[i]=0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2];
+ var rowE=new Float32Array(H),colE=new Float32Array(W);
+ for(var yy=1;yy<H-1;yy++)for(var xx=1;xx<W-1;xx++){
+   var gx=-gray[(yy-1)*W+xx-1]-2*gray[yy*W+xx-1]-gray[(yy+1)*W+xx-1]
+          +gray[(yy-1)*W+xx+1]+2*gray[yy*W+xx+1]+gray[(yy+1)*W+xx+1];
+   var gy=-gray[(yy-1)*W+xx-1]-2*gray[(yy-1)*W+xx]-gray[(yy-1)*W+xx+1]
+          +gray[(yy+1)*W+xx-1]+2*gray[(yy+1)*W+xx]+gray[(yy+1)*W+xx+1];
+   /* horizontal edges (gy) vote for rows, vertical edges (gx) vote for columns */
+   rowE[yy]+=Math.abs(gy);colE[xx]+=Math.abs(gx);
+ }
+ function smooth(a){var o=new Float32Array(a.length);for(var j=0;j<a.length;j++){var s=0,n=0;for(var k=-2;k<=2;k++){var t=j+k;if(t>=0&&t<a.length){s+=a[t];n++}}o[j]=s/n}return o}
+ rowE=smooth(rowE);colE=smooth(colE);
+ function pickPair(a,lo,hi,minGap){
+   var idx=[];for(var j=lo;j<hi;j++)idx.push(j);
+   idx.sort(function(p,q){return a[q]-a[p]});
+   var first=idx[0],second=-1;
+   for(var t=0;t<idx.length;t++){if(Math.abs(idx[t]-first)>=minGap){second=idx[t];break}}
+   if(second<0)return null;
+   var mean=0;for(var j2=lo;j2<hi;j2++)mean+=a[j2];mean/=(hi-lo);
+   return{lo:Math.min(first,second),hi:Math.max(first,second),
+          strength:mean>0?((a[first]+a[second])/2)/mean:0};
+ }
+ var rows=pickPair(rowE,Math.round(H*0.04),Math.round(H*0.97),Math.round(H*0.18));
+ var cols=pickPair(colE,Math.round(W*0.04),Math.round(W*0.97),Math.round(W*0.18));
+ if(!rows||!cols){
+   aiMsg('Auto-detect could not find a clear opening in this photo. Tap the width and height ends by hand below — that is the surest way.');
+   return;
+ }
+ var box={x0:cols.lo/W,x1:cols.hi/W,y0:rows.lo/H,y1:rows.hi/H};
+ var bw=box.x1-box.x0,bh=box.y1-box.y0;
+ var score=Math.min(rows.strength,cols.strength);
+ S.autoBox=box;
+ var midY=(box.y0+box.y1)/2,midX=(box.x0+box.x1)/2;
+ S.pts.width=[{x:box.x0,y:midY},{x:box.x1,y:midY}];
+ S.pts.height=[{x:midX,y:box.y1},{x:midX,y:box.y0}];
+ S.tapOrder=S.tapOrder.filter(function(m){return m!=='width'&&m!=='height'});
+ S.tapOrder.push('width','width','height','height');
+ drawMeasure();buildModel();renderOverlay();
+ var weak=(score<1.6||bw>0.93||bh>0.93||bw<0.15||bh<0.12);
+ var calNote=S.pts.cal.length===2?'':' Set your tape calibration (OCR or two tape taps) and the size calculates from these lines.';
+ aiMsg((weak
+   ?'Auto-detect made a rough guess (dashed box) — the edges are not clear, so check it carefully and tap Width / Height to redo any line that is off.'
+   :'Auto-detect found the opening (dashed box) and set the width and height lines. Check them — tap Width or Height to adjust any line.')
+   +calNote);
+}
+$('detectBtn').addEventListener('click',autoDetect);
+
+/* --- AI design generator: rule-based, on-device, from the real catalog --- */
+var GEN_USE={
+ porch:['picket-rail','horiz-rail','scroll-rail','cable-rail','picket-fence'],
+ stairs:['stair-rail','picket-rail','horiz-rail','scroll-rail'],
+ fence:['picket-fence','picket-rail','scroll-rail','horiz-rail'],
+ gate:['walk-gate','scroll-rail','picket-rail','drive-gate'],
+ driveway:['drive-gate','walk-gate','picket-fence','horiz-rail'],
+ window:['window-guard','scroll-rail','picket-rail'],
+ door:['security-door','scroll-rail','window-guard']
+};
+var GEN_STYLE={
+ classic:{order:['picket-rail','picket-fence','walk-gate','stair-rail'],finish:'Matte Black',spacing:4,topRail:'flat',why:'Timeless look that matches most homes.'},
+ modern:{order:['horiz-rail','cable-rail'],finish:'Matte Black',spacing:5,topRail:'flat',why:'Clean lines, open view, modern feel.'},
+ ornamental:{order:['scroll-rail'],finish:'Bronze',spacing:4,topRail:'spear',why:'Decorative scrollwork, classic ornamental iron.'},
+ security:{order:['security-door','window-guard','picket-rail','walk-gate'],finish:'Matte Black',spacing:3,topRail:'spear',why:'Tight spacing and strong build for security.'}
+};
+function finishByName(n){for(var i=0;i<FINISHES.length;i++)if(FINISHES[i].name===n)return FINISHES[i];return FINISHES[0]}
+function variantEstimate(d){return d.unit==='ft'?d.price*Math.max(S.widthIn/12,0):d.price}
+$('genBtn').addEventListener('click',function(){
+ var use=$('genUse').value,style=$('genStyle').value;
+ var pool=(GEN_USE[use]||GEN_USE.porch).slice(),pref=GEN_STYLE[style]||GEN_STYLE.classic;
+ pool.sort(function(a,b){
+   var ia=pref.order.indexOf(a),ib=pref.order.indexOf(b);
+   return (ia<0?99:ia)-(ib<0?99:ib);
+ });
+ var combos=[
+  {finish:pref.finish,spacing:pref.spacing,topRail:pref.topRail},
+  {finish:'Matte Black',spacing:4,topRail:'flat'},
+  {finish:'Bronze',spacing:4,topRail:'spear'},
+  {finish:'Galvanized',spacing:5,topRail:'round'},
+  {finish:'White',spacing:4,topRail:'flat'},
+  {finish:'Matte Black',spacing:3,topRail:'spear'}
+ ];
+ var variants=[],seen={};
+ for(var round=0;round<combos.length&&variants.length<6;round++){
+   for(var i=0;i<pool.length&&variants.length<6;i++){
+     var combo=combos[(i+round)%combos.length];
+     var key=pool[i]+'|'+combo.finish+'|'+combo.spacing+'|'+combo.topRail;
+     if(seen[key])continue;seen[key]=1;
+     var d=designById(pool[i]);
+     var why=pref.why;
+     if(S.widthIn>=180&&(d.kind==='horizontal'||d.kind==='cable'))why='Wide opening — open lines keep the view and the cost down.';
+     if(style==='security'&&combo.spacing<=3)why='Tight 3-inch spacing — harder to climb or squeeze through.';
+     if(d.kind==='scroll')why='Hand-fabricated scrollwork — our signature ornamental look.';
+     if(use==='window')why='Sized to your window, fabricated to fit the opening.';
+     if(use==='door')why='Full security door, fabricated and installed.';
+     variants.push({design:d,finish:finishByName(combo.finish),spacing:combo.spacing,topRail:combo.topRail,why:why});
+   }
+ }
+ var wrap=$('genResults');wrap.innerHTML='';
+ variants.forEach(function(v){
+   var b=document.createElement('button');b.type='button';b.className='designcard';
+   b.innerHTML=designSVG(v.design.kind,v.finish.css,v.spacing,v.topRail,300,150)+
+     '<h3>'+v.design.name+'</h3><p>'+v.finish.name+' · '+v.spacing+' in spacing · '+v.topRail+' top</p>'+
+     '<p class="why">'+v.why+'</p>'+
+     '<p class="genprice">'+money(variantEstimate(v.design))+' demo estimate</p>'+
+     '<p>Tap to see it in 3D →</p>';
+   b.addEventListener('click',function(){
+     S.design=v.design;S.finish=v.finish;S.spacing=v.spacing;S.topRail=v.topRail;
+     $('spacing').value=String(v.spacing);$('topRail').value=v.topRail;
+     $('finishName').textContent=v.finish.name;
+     renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote();
+     goStep(4);
+   });
+   wrap.appendChild(b);
+ });
+ $('genMsg').textContent='Generated '+variants.length+' options for your '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+
+  ' area. Prices are demo estimates — final quote after site visit. Tap any option to load it in 3D on your photo.';
+});
 
 /* ---------- init ---------- */
 renderCatalog();renderDesignResult();drawMeasure();renderOverlay();renderQuote();
