@@ -16,7 +16,13 @@ var DESIGNS=[
  {id:'drive-gate',name:'Driveway Gate',kind:'drivegate',price:2800,unit:'each',blurb:'From $2,800'},
  {id:'window-guard',name:'Window Guard',kind:'window',price:350,unit:'each',blurb:'From $350'},
  {id:'security-door',name:'Security Door',kind:'door',price:1250,unit:'each',blurb:'From $1,250'},
- {id:'stair-rail',name:'Stair Handrail',kind:'stair',price:75,unit:'ft',blurb:'From $75 / ft · stairs from $4,500/flight'}
+ {id:'stair-rail',name:'Stair Handrail',kind:'stair',price:75,unit:'ft',blurb:'From $75 / ft · stairs from $4,500/flight'},
+ /* recreated from our own work photos — card thumbnail is the actual job photo */
+ {id:'spiral',name:'Spiral Staircase',kind:'spiral',price:4500,unit:'flight',blurb:'From $4,500 / flight · demo, non-binding',photo:'images/c3bb54_0f8b3381fdc043d1a4472123599b1648.jpg',star:true},
+ {id:'straight-stairs',name:'Straight Metal Staircase',kind:'straight-stairs',price:4500,unit:'flight',blurb:'From $4,500 / flight · demo, non-binding',photo:'images/c3bb54_0be49505f2714e95b052240d05dd8f6c.jpg'},
+ {id:'porch-railing',name:'Porch Steps Railing',kind:'porch',price:75,unit:'ft',blurb:'From $75 / ft · demo, non-binding',photo:'images/c3bb54_b8f4a74627a04440b1852ed224fe1e41.jpg'},
+ {id:'steel-frame',name:'Structural Steel Frame / Beams',kind:'frame',price:0,unit:'custom',blurb:'Custom quote — call (240) 690-5523',photo:'images/c3bb54_f57d36edc71d48c5bfd044b9c5d374af.jpg'},
+ {id:'custom-fabrication',name:'Custom Fabrication / Welding',kind:'custom',price:0,unit:'custom',blurb:'Custom quote — call (240) 690-5523',photo:'images/c3bb54_18bbc46ff2eb409e941c514c28a29c64.jpg'}
 ];
 var FINISHES=[
  {name:'Matte Black',hex:'#15171c',css:'#23262e'},
@@ -29,6 +35,7 @@ var S={
  mode:'cal',pts:{cal:[],width:[],height:[],diag:[]},tapOrder:[],
  design:DESIGNS[0],finish:FINISHES[0],spacing:4,topRail:'flat',
  widthIn:120,heightIn:42,diagIn:0,measured:false,
+ spiralDia:60,spiralHeight:108,spiralRot:270,
  ocr:[],ocrSel:[],autoBox:null,scene:null,sceneSel:null,sceneQuad:null,sceneAssumption:'',
  fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100
 };
@@ -42,15 +49,28 @@ function fmtIn(inches){
 function money(n){return '$'+Math.round(n).toLocaleString('en-US')}
 function estimate(){
  var d=S.design,wFt=S.widthIn/12;
+ if(d.unit==='custom')return 0;
+ if(d.kind==='spiral')return d.price*Math.max(1,S.spiralHeight/108)*(S.spiralDia>60?1.15:1);
  if(d.unit==='ft')return d.price*Math.max(wFt,0);
  return d.price;
+}
+function estimateText(){
+ if(S.design.unit==='custom')return 'Custom quote';
+ return money(estimate());
+}
+function selectDesign(d){
+ S.design=d;S.fitManual=false;S.fitDirty=true;
+ if(d.kind==='spiral'){S.widthIn=S.spiralDia;S.heightIn=S.spiralHeight}
+ renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote();
 }
 function summaryText(){
  return S.design.name+' · '+S.finish.name+' · '+S.spacing+' in spacing · top rail: '+S.topRail+
   '\nWidth: '+fmtIn(S.widthIn)+' · Height: '+fmtIn(S.heightIn)+(S.diagIn?(' · Diagonal: '+fmtIn(S.diagIn)):'')+
   '\nPlacement angle: about '+Math.round(placementAngleDeg())+' degrees (auto-fitted to photo)'+
   (S.sceneAssumption?('\n'+S.sceneAssumption):'')+
-  '\nDemo estimate (non-binding): '+money(estimate())+' — final quote after site visit.';
+  (S.design.kind==='spiral'?('\nSpiral options: '+S.spiralDia+' in diameter · '+fmtIn(S.spiralHeight)+' floor-to-floor · '+S.spiralRot+' degree turn'):'')+
+  (S.design.unit==='custom'?'\nCustom quote — final price after site visit.':
+   '\nDemo estimate (non-binding): '+money(estimate())+' — final quote after site visit.');
 }
 
 /* ---------- wizard ---------- */
@@ -330,18 +350,101 @@ function designSVG(kind,color,spacingIn,topRail,W,H,opts){
      line([px,yB-risePx*f],[px,railBotY-(railBotY-yT)*f])});
    rect(x0-sw,railBotY-sw,sw*2.2,yB-railBotY+sw);
    rect(x1-sw*1.2,yT-sw,sw*2.2,(yB-risePx)-yT+sw);
+ }else if(kind==='spiral'){
+   /* center pole, treads spiraling up, helical handrail, balusters */
+   var cxp=W/2,topY=H*0.08,botY=H*0.96,rad=W*0.40,stepsS=13;
+   var railPts=[];
+   for(var si2=0;si2<stepsS;si2++){
+     var f2=si2/(stepsS-1),ang=-Math.PI*0.85+f2*Math.PI*1.9;
+     var ty=botY-(botY-topY-H*0.16)*f2;
+     var ex=cxp+Math.cos(ang)*rad,ey=ty+Math.sin(ang)*H*0.045;
+     /* tread: wedge from pole to outer edge */
+     s+='<path d="M'+cxp+' '+ty+' L'+ex+' '+(ey-H*0.028)+' L'+ex+' '+(ey+H*0.028)+' Z" fill="'+(si2%2?'#3a3f47':'#4a4038')+'" stroke="'+c+'" stroke-width="'+(sw*0.55)+'"/>';
+     /* baluster at outer edge up to handrail */
+     line([ex,ey],[ex,ey-H*0.17],c,sw*0.75);
+     railPts.push([ex,ey-H*0.17]);
+   }
+   /* helical handrail through baluster tops */
+   var dpath='M'+railPts.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' L');
+   s+='<path d="'+dpath+'" fill="none" stroke="'+c+'" stroke-width="'+(sw*1.7)+'" stroke-linecap="round" stroke-linejoin="round"/>';
+   /* center pole + finial + base plate */
+   rect(cxp-sw*1.1,topY-H*0.02,sw*2.2,botY-topY+H*0.02);
+   circ(cxp,topY-H*0.045,sw*1.8);
+   s+='<ellipse cx="'+cxp+'" cy="'+botY+'" rx="'+(rad*0.55)+'" ry="'+(H*0.035)+'" fill="none" stroke="'+c+'" stroke-width="'+sw+'"/>';
+ }else if(kind==='straight-stairs'||kind==='porch'){
+   var stepsP=kind==='porch'?4:8;
+   var riseP=(yB-yT)*(kind==='porch'?0.42:0.72),runP=(x1-x0);
+   /* stringer */
+   line([x0,yB],[x1,yB-riseP],c,sw*2.6);
+   for(var pi=0;pi<stepsP;pi++){
+     var px0=x0+runP*pi/stepsP,px1=x0+runP*(pi+1)/stepsP;
+     var py=yB-riseP*(pi+1)/stepsP;
+     rect(px0,py,px1-px0,sw*1.5,'#8a6a4a'); /* wood tread */
+     line([px1,py],[px1,yB-riseP*pi/stepsP],'#8a8f98',sw*0.9);
+   }
+   /* handrail + balusters following the slope */
+   var railOff=H*0.30;
+   line([x0,yB-railOff],[x1,yB-riseP-railOff],c,sw*2.1);
+   xs.forEach(function(px){var f=(px-x0)/(x1-x0);
+     line([px,yB-riseP*f],[px,yB-riseP*f-railOff],c,sw*0.8)});
+   rect(x0-sw,yB-railOff-sw,sw*2.2,railOff+sw);
+   circ(x0,yB-railOff-sw*1.6,sw*1.6);
+   rect(x1-sw*1.2,yB-riseP-railOff-sw,sw*2.2,railOff+sw);
+   circ(x1,yB-riseP-railOff-sw*1.6,sw*1.6);
+   if(kind==='porch'){ /* landing rail across the top */
+     line([x1,yB-riseP-railOff],[x1,yB-riseP],c,sw);
+   }
+ }else if(kind==='frame'){
+   /* structural columns, beams, roof truss, cross bracing */
+   var fx=[x0+W*0.06,W*0.38,W*0.62,x1-W*0.06],beamY=H*0.34;
+   fx.forEach(function(px){rect(px-sw,beamY,sw*2,yB-beamY);rect(px-sw*2.4,yB-sw,sw*4.8,sw*1.4)});
+   line([x0,beamY],[x1,beamY],c,sw*2.8);
+   line([x0,yB-H*0.02],[x1,yB-H*0.02],'#8a8f98',sw);
+   /* pitched truss */
+   line([x0,beamY],[W/2,H*0.08],c,sw*2.2);
+   line([W/2,H*0.08],[x1,beamY],c,sw*2.2);
+   line([W/2,H*0.08],[W/2,beamY],c,sw*1.4);
+   [0.25,0.75].forEach(function(f){var px=x0+(x1-x0)*f;
+     line([px,beamY-(beamY-H*0.08)*(1-Math.abs(f-0.5)*2)],[px,beamY],c,sw)});
+   /* cross bracing between columns */
+   line([fx[0],yB],[fx[1],beamY],c,sw*0.9);line([fx[0],beamY],[fx[1],yB],c,sw*0.9);
+   line([fx[2],yB],[fx[3],beamY],c,sw*0.9);line([fx[2],beamY],[fx[3],yB],c,sw*0.9);
+ }else if(kind==='custom'){
+   /* I-beam on a fabrication table, post, weld point */
+   var tableY=H*0.72;
+   rect(x0,tableY,x1-x0,sw*1.8,'#3a3f47');
+   [x0+W*0.05,x1-W*0.05].forEach(function(px){rect(px-sw,tableY,sw*2,yB-tableY)});
+   line([x0+W*0.05,yB-H*0.06],[x1-W*0.05,yB-H*0.06],'#8a8f98',sw);
+   /* long I-beam */
+   var by=H*0.52;
+   rect(x0+W*0.04,by,x1-x0-W*0.08,sw*1.3);
+   rect(x0+W*0.04,by+H*0.13,x1-x0-W*0.08,sw*1.3);
+   rect(W/2-sw,by,sw*2,H*0.13);
+   /* vertical post being welded on */
+   rect(W*0.30-sw,H*0.16,sw*2,by-H*0.16);
+   rect(W*0.30-sw*2.6,H*0.16,sw*5.2,sw*1.3);
+   /* weld sparks */
+   var wx=W*0.30,wy=by;
+   circ(wx,wy,sw*1.5,'#ffb347');
+   [[-1,-1],[1,-1],[-1.4,0.2],[1.4,0.2],[0,-1.5]].forEach(function(v){
+     line([wx,wy],[wx+v[0]*W*0.045,wy+v[1]*H*0.07],'#ffb347',Math.max(2,sw*0.5))});
  }
  s+='</svg>';return s;
 }
 
 /* ---------- step 3: catalog ---------- */
+function cardThumb(d,finishCss,spacing,topRail){
+ if(d.photo)return '<img class="designphoto" src="'+d.photo+'" alt="Our actual work: '+d.name+'" loading="lazy">'+
+   (d.star?'<span class="starbadge">★ Our spiral staircase</span>':'<span class="starbadge">Our actual work</span>');
+ return designSVG(d.kind,finishCss,spacing,topRail,300,150);
+}
 function renderCatalog(){
  var g=$('designGrid');g.innerHTML='';
  DESIGNS.forEach(function(d){
    var b=document.createElement('button');b.type='button';
-   b.className='designcard'+(S.design.id===d.id?' sel':'');
-   b.innerHTML=designSVG(d.kind,S.finish.css,S.spacing,S.topRail,300,150)+'<h3>'+d.name+'</h3><p>'+d.blurb+'</p>';
-   b.addEventListener('click',function(){S.design=d;S.fitManual=false;S.fitDirty=true;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
+   b.className='designcard'+(S.design.id===d.id?' sel':'')+(d.star?' starcard':'');
+   b.innerHTML=cardThumb(d,S.finish.css,S.spacing,S.topRail)+'<h3>'+d.name+'</h3><p>'+d.blurb+'</p>';
+   b.addEventListener('click',function(){selectDesign(d)});
    g.appendChild(b);
  });
  var sw=$('swatches');sw.innerHTML='';
@@ -354,10 +457,24 @@ function renderCatalog(){
 }
 function renderDesignResult(){
  var el=$('designResult');if(!el)return;
+ var so=$('spiralOptions');if(so)so.hidden=(S.design.kind!=='spiral');
+ var size=(S.design.kind==='spiral')
+   ?(S.spiralDia+' in diameter · '+fmtIn(S.spiralHeight)+' floor-to-floor · '+S.spiralRot+'° turn')
+   :(fmtIn(S.widthIn)+' wide × '+fmtIn(S.heightIn)+' high');
  el.innerHTML='<strong>'+S.design.name+'</strong> · '+S.finish.name+' · '+S.spacing+' in spacing'+
-  '<br>Size: '+fmtIn(S.widthIn)+' wide × '+fmtIn(S.heightIn)+' high'+
-  '<br><span class="estimate">'+money(estimate())+'</span> demo estimate (non-binding, final quote after site visit)';
+  '<br>Size: '+size+
+  (S.design.unit==='custom'
+    ?'<br><span class="estimate">Custom quote</span> — call (240) 690-5523. Final price after site visit.'
+    :'<br><span class="estimate">'+money(estimate())+'</span> demo estimate (non-binding, final quote after site visit)');
 }
+['spiralDia','spiralHeight','spiralRot'].forEach(function(id){
+ var el=$(id);if(!el)return;
+ el.addEventListener('change',function(){
+   S[id]=+el.value;
+   if(S.design.kind==='spiral'){S.widthIn=S.spiralDia;S.heightIn=S.spiralHeight;S.fitManual=false;S.fitDirty=true}
+   renderDesignResult();buildModel();renderOverlay();renderQuote();
+ });
+});
 $('spacing').addEventListener('change',function(e){S.spacing=+e.target.value;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
 $('topRail').addEventListener('change',function(e){S.topRail=e.target.value;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
 
@@ -406,7 +523,7 @@ function topEdgeAngleDeg(q){
  return Math.atan2(-dy,Math.max(dx,0.0001))*180/Math.PI;
 }
 function placementAngleDeg(){
- if(S.design.kind==='stair')return stairAngleDeg();
+ if(S.design.kind==='stair'||S.design.kind==='straight-stairs'||S.design.kind==='porch')return stairAngleDeg();
  return S.fitQuad?Math.abs(topEdgeAngleDeg(S.fitQuad)):0;
 }
 function defaultQuad(){
@@ -995,6 +1112,113 @@ function buildModel(){
      box(0.09,Math.max(0.3,topY-baseY),0.09,px,(baseY+topY)/2,0.35);
    }
    post(x0,railBase+0.06);var p2=box(0.22,riseTotal+railBase,0.22,x1,(riseTotal+railBase)/2,0.35);
+ }else if(kind==='spiral'){
+   /* recreated from our shop photo: center pole, spiraling treads,
+      helical handrail tube, balusters. Diameter/height/turn are options. */
+   var diaFt=S.spiralDia/12,rad=diaFt/2,heightFt=S.spiralHeight/12;
+   var rotRad=S.spiralRot*Math.PI/180;
+   var woodS=new THREE.MeshStandardMaterial({color:0x8a6a4a,roughness:0.8});
+   var treadMat=new THREE.MeshStandardMaterial({color:0x2b2e35,metalness:0.6,roughness:0.55});
+   /* center pole + finial + base plate */
+   cyl(0.16,heightFt+3.2,0,(heightFt+3.2)/2,0);
+   var fin=new THREE.Mesh(new THREE.SphereGeometry(0.26,18,14),mat);
+   fin.position.set(0,heightFt+3.35,0);g.add(fin);
+   cyl(rad*0.55,0.12,0,0.06,0);
+   var stepsS=Math.max(8,Math.round(S.spiralHeight/7.5));
+   var railPts=[];
+   for(i=0;i<stepsS;i++){
+     var f=i/(stepsS-1),ang=-Math.PI/2+f*rotRad;
+     var ty=0.55+(heightFt-0.55)*f;
+     var treadLen=rad-0.1;
+     var tread=new THREE.Mesh(new THREE.BoxGeometry(treadLen,0.14,Math.max(0.8,2*Math.PI*rad/Math.max(stepsS,1)*0.92)),i%2?treadMat:woodS);
+     tread.position.set(Math.cos(ang)*(0.1+treadLen/2),ty,Math.sin(ang)*(0.1+treadLen/2));
+     tread.rotation.y=-ang;g.add(tread);
+     /* diamond-plate lip at outer edge */
+     var lip=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.2,tread.geometry.parameters.depth),mat);
+     lip.position.set(Math.cos(ang)*(rad-0.05),ty+0.03,Math.sin(ang)*(rad-0.05));
+     lip.rotation.y=-ang;g.add(lip);
+     /* baluster at outer edge */
+     var bx=Math.cos(ang)*(rad-0.12),bz=Math.sin(ang)*(rad-0.12);
+     cyl(0.045,3,bx,ty+1.5,bz);
+     railPts.push(new THREE.Vector3(bx,ty+3,bz));
+   }
+   /* helical handrail: smooth tube through baluster tops */
+   var curve=new THREE.CatmullRomCurve3(railPts);
+   var railTube=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(40,stepsS*6),0.085,12,false),mat);
+   g.add(railTube);
+   /* newel at bottom of the run */
+   var a0=-Math.PI/2;
+   post(Math.cos(a0)*(rad-0.12),3.4);
+   g.children[g.children.length-2].position.z=Math.sin(a0)*(rad-0.12);
+   g.children[g.children.length-1].position.z=Math.sin(a0)*(rad-0.12);
+   W=diaFt;H=heightFt+3.2;
+ }else if(kind==='straight-stairs'||kind==='porch'){
+   var stepsP=kind==='porch'?4:10;
+   var riseP=kind==='porch'?Math.min(H,2.6):Math.max(3,H*0.72);
+   var runP=W,woodP=new THREE.MeshStandardMaterial({color:0x9a764f,roughness:0.8});
+   var concP=new THREE.MeshStandardMaterial({color:0x8a8f98,roughness:0.95});
+   for(i=0;i<stepsP;i++){
+     var sx=x0+runP*(i+0.5)/stepsP,sy=riseP*(i+1)/stepsP;
+     box(runP/stepsP+0.12,0.16,3.2,sx,sy,0,woodP);            /* wood tread */
+     box(runP/stepsP,Math.max(0.2,sy-0.1),2.9,sx,(sy-0.1)/2,-0.1,concP); /* body */
+   }
+   /* steel stringers both sides */
+   var strLen=Math.sqrt(runP*runP+riseP*riseP),strAng=Math.atan2(riseP,runP);
+   [-1.55,1.55].forEach(function(z){
+     box(strLen,0.5,0.14,0,riseP/2-0.25,z,mat,strAng);
+     /* sloped handrail + balusters */
+     cyl(0.085,strLen,0,riseP/2+2.9,z,mat,Math.PI/2-strAng);
+     for(var bi=0;bi<=n;bi++){var bf=bi/n,bx2=x0+runP*bf;
+       box(0.09,2.9,0.09,bx2,riseP*bf+1.45,z);}
+   });
+   post(x0,3.1);g.children[g.children.length-2].position.z=1.55;g.children[g.children.length-1].position.z=1.55;
+   box(0.24,riseP+3,0.24,x1,(riseP+3)/2,1.55);
+   var ball=new THREE.Mesh(new THREE.SphereGeometry(0.18,16,12),mat);
+   ball.position.set(x1,riseP+3.15,1.55);g.add(ball);
+   H=riseP+3;
+ }else if(kind==='frame'){
+   var depthF=Math.max(6,W*0.55),beamY=H*0.72;
+   var rust=new THREE.MeshStandardMaterial({color:0x6e4a33,metalness:0.55,roughness:0.6});
+   [[x0,-depthF/2],[x1,-depthF/2],[x0,depthF/2],[x1,depthF/2]].forEach(function(p){
+     box(0.34,beamY,0.34,p[0],beamY/2,p[1],rust);
+     box(0.9,0.16,0.9,p[0],0.08,p[1],rust);
+   });
+   /* perimeter beams */
+   [-depthF/2,depthF/2].forEach(function(z){box(W,0.42,0.3,0,beamY,z,rust)});
+   [x0,x1].forEach(function(px){box(0.3,0.42,depthF,px,beamY,0,rust)});
+   /* pitched roof trusses */
+   [-depthF/2,0,depthF/2].forEach(function(z){
+     var rLen=Math.sqrt((W/2)*(W/2)+(H-beamY)*(H-beamY));
+     box(rLen,0.26,0.22,-W/4,(beamY+H)/2,z,mat,Math.atan2(H-beamY,W/2));
+     box(rLen,0.26,0.22,W/4,(beamY+H)/2,z,mat,-Math.atan2(H-beamY,W/2));
+     box(0.2,H-beamY,0.2,0,(beamY+H)/2,z,mat);
+   });
+   box(0.26,0.3,depthF,0,H,0,mat); /* ridge beam */
+   /* cross bracing on both long sides */
+   [-depthF/2,depthF/2].forEach(function(z){
+     var bLen=Math.sqrt(W*W+beamY*beamY),bAng=Math.atan2(beamY,W);
+     box(bLen,0.11,0.11,0,beamY/2,z,steel,bAng);
+     box(bLen,0.11,0.11,0,beamY/2,z,steel,-bAng);
+   });
+ }else if(kind==='custom'){
+   var woodC=new THREE.MeshStandardMaterial({color:0x8a6a4a,roughness:0.85});
+   /* fabrication table */
+   box(W,0.22,3.4,0,2.6,0,new THREE.MeshStandardMaterial({color:0x3a3f47,metalness:0.6,roughness:0.5}));
+   [[x0+0.3,-1.4],[x1-0.3,-1.4],[x0+0.3,1.4],[x1-0.3,1.4]].forEach(function(p){
+     box(0.24,2.6,0.24,p[0],1.3,p[1])});
+   /* long I-beam on the table */
+   box(W*0.92,0.18,0.85,0,3.55,0);box(W*0.92,0.18,0.85,0,2.85,0);
+   box(W*0.92,0.55,0.16,0,3.2,0);
+   /* post being welded on + weld glow */
+   box(0.34,2.6,0.34,-W*0.22,4.9,0);
+   box(1.1,0.16,1.1,-W*0.22,6.25,0);
+   var glow=new THREE.Mesh(new THREE.SphereGeometry(0.17,14,10),
+     new THREE.MeshStandardMaterial({color:0xffb347,emissive:0xff8c1a,emissiveIntensity:1.6}));
+   glow.position.set(-W*0.22+0.25,3.68,0.3);g.add(glow);
+   /* second beam / parts waiting */
+   box(W*0.55,0.16,0.7,W*0.18,2.82,1.15,woodC);
+   cyl(0.16,3.4,x1-0.7,1.7,-1.6,steel);
+   H=Math.max(H,6.4);
  }
  GL.dist=Math.max(13,Math.max(W,H)*1.65);
 }
@@ -1208,13 +1432,16 @@ $('detectBtn').addEventListener('click',autoDetect);
 
 /* --- AI design generator: rule-based, on-device, from the real catalog --- */
 var GEN_USE={
- porch:['picket-rail','horiz-rail','scroll-rail','cable-rail','picket-fence'],
- stairs:['stair-rail','picket-rail','horiz-rail','scroll-rail'],
+ porch:['porch-railing','picket-rail','horiz-rail','scroll-rail','cable-rail','picket-fence'],
+ stairs:['spiral','straight-stairs','stair-rail','porch-railing','picket-rail','horiz-rail','scroll-rail'],
  fence:['picket-fence','picket-rail','scroll-rail','horiz-rail'],
  gate:['walk-gate','scroll-rail','picket-rail','drive-gate'],
  driveway:['drive-gate','walk-gate','picket-fence','horiz-rail'],
  window:['window-guard','scroll-rail','picket-rail'],
- door:['security-door','scroll-rail','window-guard']
+ door:['security-door','scroll-rail','window-guard'],
+ spiral:['spiral','straight-stairs','stair-rail'],
+ structural:['steel-frame','custom-fabrication'],
+ custom:['custom-fabrication','steel-frame','spiral','straight-stairs']
 };
 var GEN_STYLE={
  classic:{order:['picket-rail','picket-fence','walk-gate','stair-rail'],finish:'Matte Black',spacing:4,topRail:'flat',why:'Timeless look that matches most homes.'},
@@ -1223,7 +1450,11 @@ var GEN_STYLE={
  security:{order:['security-door','window-guard','picket-rail','walk-gate'],finish:'Matte Black',spacing:3,topRail:'spear',why:'Tight spacing and strong build for security.'}
 };
 function finishByName(n){for(var i=0;i<FINISHES.length;i++)if(FINISHES[i].name===n)return FINISHES[i];return FINISHES[0]}
-function variantEstimate(d){return d.unit==='ft'?d.price*Math.max(S.widthIn/12,0):d.price}
+function variantEstimate(d){
+ if(d.unit==='custom')return 0;
+ if(d.kind==='spiral')return d.price*Math.max(1,S.spiralHeight/108)*(S.spiralDia>60?1.15:1);
+ return d.unit==='ft'?d.price*Math.max(S.widthIn/12,0):d.price;
+}
 $('genBtn').addEventListener('click',function(){
  var use=$('genUse').value,style=$('genStyle').value;
  var pool=(GEN_USE[use]||GEN_USE.porch).slice(),pref=GEN_STYLE[style]||GEN_STYLE.classic;
@@ -1250,6 +1481,11 @@ $('genBtn').addEventListener('click',function(){
      if(S.widthIn>=180&&(d.kind==='horizontal'||d.kind==='cable'))why='Wide opening — open lines keep the view and the cost down.';
      if(style==='security'&&combo.spacing<=3)why='Tight 3-inch spacing — harder to climb or squeeze through.';
      if(d.kind==='scroll')why='Hand-fabricated scrollwork — our signature ornamental look.';
+     if(d.kind==='spiral')why='Our spiral staircase, recreated at your diameter, height and turn — saves floor space.';
+     if(d.kind==='straight-stairs')why='Straight metal staircase like our photo, wood treads and steel railing.';
+     if(d.kind==='porch')why='Porch steps railing like our photo — sturdy handrail up the steps.';
+     if(d.kind==='frame')why='Structural steel frame and beams, engineered and welded on site.';
+     if(d.kind==='custom')why='Custom fabrication and welding — built to your drawing or photo.';
      if(use==='window')why='Sized to your window, fabricated to fit the opening.';
      if(use==='door')why='Full security door, fabricated and installed.';
      variants.push({design:d,finish:finishByName(combo.finish),spacing:combo.spacing,topRail:combo.topRail,why:why});
@@ -1258,13 +1494,14 @@ $('genBtn').addEventListener('click',function(){
  var wrap=$('genResults');wrap.innerHTML='';
  variants.forEach(function(v){
    var b=document.createElement('button');b.type='button';b.className='designcard';
-   b.innerHTML=designSVG(v.design.kind,v.finish.css,v.spacing,v.topRail,300,150)+
+   b.innerHTML=cardThumb(v.design,v.finish.css,v.spacing,v.topRail)+
      '<h3>'+v.design.name+'</h3><p>'+v.finish.name+' · '+v.spacing+' in spacing · '+v.topRail+' top</p>'+
      '<p class="why">'+v.why+'</p>'+
-     '<p class="genprice">'+money(variantEstimate(v.design))+' demo estimate</p>'+
+     '<p class="genprice">'+(v.design.unit==='custom'?'Custom quote':money(variantEstimate(v.design))+' demo estimate')+'</p>'+
      '<p>Tap to see it in 3D →</p>';
    b.addEventListener('click',function(){
-     S.design=v.design;S.finish=v.finish;S.spacing=v.spacing;S.topRail=v.topRail;S.fitManual=false;S.fitDirty=true;
+     S.finish=v.finish;S.spacing=v.spacing;S.topRail=v.topRail;S.design=v.design;S.fitManual=false;S.fitDirty=true;
+     if(v.design.kind==='spiral'){S.widthIn=S.spiralDia;S.heightIn=S.spiralHeight}
      $('spacing').value=String(v.spacing);$('topRail').value=v.topRail;
      $('finishName').textContent=v.finish.name;
      renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote();
@@ -1775,4 +2012,16 @@ if(analyzeBtnEl)analyzeBtnEl.addEventListener('click',function(){analyzePhoto(fa
 
 /* ---------- init ---------- */
 renderCatalog();renderDesignResult();drawMeasure();renderOverlay();renderQuote();
+/* ?design=spiral|straight-stairs|porch-railing|steel-frame|custom-fabrication
+   (from the Our Work gallery "Recreate This Design" buttons) preselects the
+   design and jumps straight to the Design step. */
+(function(){
+ try{
+  var want=new URLSearchParams(location.search).get('design');
+  if(!want)return;
+  for(var i=0;i<DESIGNS.length;i++){
+   if(DESIGNS[i].id===want){selectDesign(DESIGNS[i]);goStep(3);break}
+  }
+ }catch(e){/* older browser: catalog still works by tapping */}
+})();
 })();

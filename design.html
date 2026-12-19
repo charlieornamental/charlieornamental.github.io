@@ -5,7 +5,7 @@
 <a class="skip-link" href="#main">Skip to main content</a>
 <header id="top"><a class="brandwrap" href="index.html"><img src="images/logo.png" alt="Charlie Ornamental LLC logo"><span class="brand">Charlie Ornamental LLC<small>Welding &amp; Ornamental Iron · Upper Marlboro, MD</small></span></a>
 <button id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><span aria-hidden="true">☰</span> Menu</button>
-<nav id="mainNav" aria-label="Main menu"><a href="index.html">Home</a><a href="design.html" class="active" aria-current="page">Design Studio</a><a href="reviews.html">Reviews</a><a href="services.html">Services</a><a href="jobs.html">Jobs</a><a href="payroll.html">Staff Payroll</a><a href="index.html#quote">Get a Quote</a><a href="index.html#contact">Contact</a></nav></header>
+<nav id="mainNav" aria-label="Main menu"><a href="index.html">Home</a><a href="design.html" class="active" aria-current="page">Design Studio</a><a href="gallery.html">Gallery</a><a href="reviews.html">Reviews</a><a href="services.html">Services</a><a href="jobs.html">Jobs</a><a href="payroll.html">Staff Payroll</a><a href="index.html#quote">Get a Quote</a><a href="index.html#contact">Contact</a></nav></header>
 
 <main class="studio" id="main">
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="index.html">Home</a><span aria-hidden="true"> › </span><span aria-current="page">Design Studio</span></nav>
@@ -105,13 +105,13 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <!-- STEP 3 -->
 <section class="panel" id="panel3">
 <h2>Step 3 — Pick your design</h2>
-<p class="muted">These are the designs Charlie Ornamental fabricates and installs. Tap one.</p>
+<p class="muted">These are the designs Charlie Ornamental fabricates and installs. Tap one. Cards with a photo are <strong>recreated from our actual work</strong> — see them all in <a href="gallery.html">Our Work</a>.</p>
 <div class="aitools">
 <h3>Generate designs for me</h3>
 <p class="muted">Tell us what it is for and the look you like. The software generates complete design options at your measurements — design, finish, spacing and demo price. Tap one to see it in 3D on your photo. Generated on your phone from our real design catalog.</p>
 <div class="fields">
 <label>What is it for?
-<select id="genUse"><option value="porch">Porch / deck railing</option><option value="stairs">Stairs</option><option value="fence">Fence line / yard</option><option value="gate">Gate opening</option><option value="driveway">Driveway</option><option value="window">Window</option><option value="door">Door</option></select></label>
+<select id="genUse"><option value="porch">Porch / deck railing</option><option value="stairs">Stairs</option><option value="fence">Fence line / yard</option><option value="gate">Gate opening</option><option value="driveway">Driveway</option><option value="window">Window</option><option value="door">Door</option><option value="spiral">Spiral staircase</option><option value="structural">Structural steel / beams</option><option value="custom">Custom fabrication / welding</option></select></label>
 <label>Style you like
 <select id="genStyle"><option value="classic">Classic</option><option value="modern">Modern / clean lines</option><option value="ornamental">Ornamental / decorative</option><option value="security">Security / strong</option></select></label>
 </div>
@@ -130,6 +130,14 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <label>Top rail style
 <select id="topRail"><option value="flat">Flat top rail</option><option value="round">Round top rail</option><option value="spear">Spear / finial tops</option><option value="none">No top rail (pickets through)</option></select></label>
 </div>
+<div id="spiralOptions" hidden>
+<h3>Spiral staircase options</h3>
+<p class="muted">Recreated from our own spiral staircase photo. Pick the size — the 3D model, photo fit and demo estimate update right away.</p>
+<div class="fields">
+<label>Diameter<select id="spiralDia"><option value="48">48 in (4 ft) — tight</option><option value="54">54 in (4 ft 6 in)</option><option value="60" selected>60 in (5 ft) — standard</option><option value="66">66 in (5 ft 6 in)</option><option value="72">72 in (6 ft) — roomy</option></select></label>
+<label>Floor-to-floor height<select id="spiralHeight"><option value="96">8 ft</option><option value="108" selected>9 ft — standard</option><option value="120">10 ft</option><option value="132">11 ft</option></select></label>
+<label>Turn / rotation<select id="spiralRot"><option value="180">180° — half turn</option><option value="270" selected>270° — three-quarter turn</option><option value="360">360° — full turn</option><option value="450">450° — turn and a quarter</option></select></label>
+</div></div>
 <div class="result" id="designResult"></div>
 <div class="btnrow"><button class="bigbtn" data-next="4">Next: See It in 3D →</button></div>
 </section>
@@ -196,7 +204,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <footer id="contact"><img src="images/logo.png" alt="Charlie Ornamental LLC logo">
 <p><strong>Charlie Ornamental LLC</strong><br>10712 Hollaway Drive, Upper Marlboro, MD 20772<br>
 <a href="tel:+12406905523">(240) 690-5523</a> · <a href="mailto:charles.ornamental@yahoo.com">charles.ornamental@yahoo.com</a></p>
-<nav class="footnav" aria-label="Footer menu"><a href="index.html">Home</a><a href="design.html">Design Studio</a><a href="services.html">Services</a><a href="reviews.html">Reviews</a><a href="jobs.html">Jobs</a><a href="index.html#quote">Get a Quote</a></nav>
+<nav class="footnav" aria-label="Footer menu"><a href="index.html">Home</a><a href="design.html">Design Studio</a><a href="gallery.html">Gallery</a><a href="services.html">Services</a><a href="reviews.html">Reviews</a><a href="jobs.html">Jobs</a><a href="index.html#quote">Get a Quote</a></nav>
 <p style="margin-top:10px">Fabricate, Weld and Install · <a href="https://www.angi.com/companylist/us/md/upper-marlboro/charlie-ornamental-llc-reviews-7748286.htm">Read our reviews on Angi</a></p></footer>
 <button id="toTop" aria-label="Back to top" title="Back to top">↑<span class="sr-only">Back to top</span></button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>

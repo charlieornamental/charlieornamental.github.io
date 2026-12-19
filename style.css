@@ -177,3 +177,22 @@ footer a{padding:4px 2px}
 }
 .footcopy{color:var(--text);background:none;font-weight:700;border:1px solid var(--border);border-radius:999px;padding:13px 18px;min-height:48px;cursor:pointer;font-size:1rem}
 .footcopy:hover{border-color:var(--accent);background:var(--panel2)}
+
+/* Our Work gallery */
+.filterchips{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 6px}
+.filterchip{min-height:52px;padding:12px 22px;border-radius:999px;border:2px solid var(--border);background:var(--panel);color:var(--text);font-weight:800;font-size:1rem;cursor:pointer;transition:.2s}
+.filterchip:active{transform:scale(.96)}
+.filterchip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.workgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin:16px 0}
+.workcard{background:var(--panel);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.workcard[hidden]{display:none}
+.workcard img{width:100%;height:380px;object-fit:cover;display:block;cursor:zoom-in;transition:transform .45s ease}
+.workcard:hover img{transform:scale(1.03)}
+.workcard.featured{grid-column:span 2;border-color:var(--accent2);box-shadow:0 0 0 2px rgba(255,179,71,.4)}
+.workcard.featured img{height:520px}
+.workbody{padding:18px;display:grid;gap:8px;align-content:start;flex:1}
+.workbody h2{border:0;padding:0;margin:0;font-size:1.35rem}
+.workbody .btn{justify-self:start;margin-top:6px}
+.workbadge{justify-self:start;background:rgba(255,179,71,.15);color:var(--accent2);border:1px solid rgba(255,179,71,.7);border-radius:999px;padding:5px 14px;font-weight:900;font-size:.85rem}
+@media(max-width:760px){.workgrid{grid-template-columns:1fr}.workcard.featured{grid-column:span 1}.workcard img{height:340px}.workcard.featured img{height:440px}.workbody .btn{justify-self:stretch}}
+@media(prefers-reduced-motion:reduce){.workcard img{transition:none}.workcard:hover img{transform:none}}

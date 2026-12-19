@@ -89,18 +89,22 @@ $$(".faq-q").forEach(q=>q.addEventListener("click",()=>{
 const lb=$("#lightbox"),lbImg=$("#lbImg"),lbCount=$("#lbCount");
 const galleryImgs=$$("img[data-lightbox]");
 let lbIndex=0;
+function lbVisible(){return galleryImgs.filter(img=>!img.closest("[hidden]"));}
 function lbShow(i){
-  if(!galleryImgs.length)return;
-  lbIndex=(i+galleryImgs.length)%galleryImgs.length;
-  lbImg.src=galleryImgs[lbIndex].src;
-  lbCount.textContent=(lbIndex+1)+" / "+galleryImgs.length;
+  const vis=lbVisible();
+  if(!vis.length)return;
+  lbIndex=(i+vis.length)%vis.length;
+  lbImg.src=vis[lbIndex].src;
+  lbImg.alt=vis[lbIndex].alt||"Charlie Ornamental work photo";
+  lbCount.textContent=(lbIndex+1)+" / "+vis.length;
 }
 function lbOpen(i){lbShow(i);lb.hidden=false;document.body.style.overflow="hidden";}
 function lbClose(){lb.hidden=true;document.body.style.overflow="";}
 if(lb&&galleryImgs.length){
-  galleryImgs.forEach((img,i)=>{
-    img.addEventListener("click",()=>lbOpen(i));
-    img.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();lbOpen(i);}});
+  galleryImgs.forEach(img=>{
+    const open=()=>lbOpen(Math.max(0,lbVisible().indexOf(img)));
+    img.addEventListener("click",open);
+    img.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
   });
   $(".lb-close",lb).addEventListener("click",lbClose);
   $(".lb-prev",lb).addEventListener("click",()=>lbShow(lbIndex-1));
