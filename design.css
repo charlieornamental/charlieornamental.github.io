@@ -582,3 +582,9 @@ canvas.stage.drawing,#photoCanvas.drawing,#measureCanvas.editing,.fitpin{
  .panel.active{animation:none}
  #overlay{will-change:auto}
 }
+
+/* v86 QA: labels back — old no-words rule hid every .symlab */
+.symlab{display:block!important}
+#finishName{display:block!important}
+.designcard h3,.designcard p{display:block!important}
+.swatch{font-size:inherit}
