@@ -470,3 +470,8 @@ nav a.active{background:linear-gradient(180deg,rgba(240,82,74,.94),rgba(207,36,3
  .btn.alt,.filterchip,nav a{background:#eef3fa}.card,.review,form,.faq-item,.workcard{background:#fff}
  .hero .btn.alt,.nextstep .btn.alt{background:rgba(10,31,61,.78)}
  #process .card,#testimonials .review{background:#16345e}}
+
+/* QA fix v66: hidden must win over display rules; balanced services; bio crop */
+[hidden]{display:none!important}
+@media(min-width:900px){#services .grid{grid-template-columns:repeat(3,1fr)}}
+.bio-photos figure:first-child img{object-position:center 18%}

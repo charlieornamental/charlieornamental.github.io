@@ -448,3 +448,6 @@ input[type=range]{accent-color:#ea580c}
  .stepbtn,.modebtn,.scenechip,.edittypebtn,.edititem,.typebtn,.smallbtn,.paramchip,.paramoption,.dimchip,.swatch,.bigbtn.alt{background:#eef3fa}
  .steps{background:#fff}.wizard-nav{background:#eef2f7}}
 @media(prefers-reduced-motion:reduce){.bigbtn,.designcard,.paramchip{transition:none}}
+
+/* QA fix v66: hidden scanner/canvas/buttons stay hidden until started */
+[hidden]{display:none!important}
