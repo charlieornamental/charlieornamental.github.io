@@ -538,3 +538,56 @@ header nav a{padding:5px 8px!important;font-size:.8rem!important;min-height:34px
  .card:hover img,.workcard:hover img{transform:none}
  #sparkCanvas{display:none}
 }
+
+/* ===== v69 manly / tough / strong: flames + welding sparks ===== */
+h1,h2,h3,.brand{font-weight:900;letter-spacing:.01em}
+h1,h2{text-transform:uppercase}
+header,footer{
+ background-image:
+  radial-gradient(circle at 14px 50%,#cfd8e3 0 3px,#5b6a7d 4px 6px,transparent 7px),
+  radial-gradient(circle at calc(100% - 14px) 50%,#cfd8e3 0 3px,#5b6a7d 4px 6px,transparent 7px),
+  linear-gradient(180deg,rgba(24,30,40,.97),rgba(10,13,18,.97))!important;
+ color:#eef3fa!important;border-bottom:3px solid #ff7a00!important}
+header .brand,header .brand small{color:#eef3fa!important}
+header nav a{color:#dbe6f4!important;font-weight:900}
+footer{border-top:4px solid #ff7a00!important}
+/* animated flame strip under header / above footer */
+header::after,footer::before{
+ content:"";position:absolute;left:0;right:0;height:10px;pointer-events:none;
+ background:
+  radial-gradient(ellipse 26px 10px at 12px 100%,rgba(255,209,102,.95),rgba(255,122,0,.75) 55%,transparent 72%),
+  radial-gradient(ellipse 20px 9px at 44px 100%,rgba(255,87,34,.9),rgba(255,138,0,.6) 55%,transparent 72%),
+  radial-gradient(ellipse 30px 11px at 78px 100%,rgba(255,183,71,.95),rgba(230,57,53,.65) 55%,transparent 72%);
+ background-size:96px 10px;background-repeat:repeat-x;
+ animation:flameFlicker 1.1s ease-in-out infinite alternate;filter:drop-shadow(0 0 6px rgba(255,122,0,.8))}
+header::after{bottom:-10px}
+footer::before{top:-10px;transform:scaleY(-1)}
+@keyframes flameFlicker{
+ from{background-position:0 2px,0 3px,0 1px;opacity:.75}
+ to{background-position:6px 0,-5px 1px,4px 0;opacity:1}}
+/* hot-metal primary buttons + spark hover */
+.btn:not(.alt),button[type=submit]{
+ background:linear-gradient(180deg,#ffb347,#ff7a00 55%,#e33b3b)!important;color:#fff!important;
+ border:2px solid #ffd166!important;font-weight:900;
+ box-shadow:0 8px 22px rgba(255,106,0,.42),inset 0 1px 0 rgba(255,255,255,.65)!important}
+.btn:not(.alt):hover,button[type=submit]:hover{
+ box-shadow:0 10px 28px rgba(255,106,0,.65),0 0 18px rgba(255,183,71,.8),inset 0 1px 0 rgba(255,255,255,.8)!important}
+.btn{font-weight:900;border-width:2px}
+/* rugged riveted cards / panels */
+.card,.workcard,.servicecard,.reviewcard,.jobcard{
+ border:2px solid #39465a!important;
+ box-shadow:0 12px 28px rgba(5,10,20,.35),inset 0 1px 0 rgba(255,255,255,.5)!important}
+/* welding spark specks on dark sections */
+.hero::before{
+ content:"";position:absolute;inset:0;pointer-events:none;opacity:.85;
+ background-image:
+  radial-gradient(circle,#ffd166 0 1.6px,transparent 2.4px),
+  radial-gradient(circle,#ff8a00 0 1.3px,transparent 2.1px),
+  radial-gradient(circle,#fff3d6 0 1px,transparent 1.8px);
+ background-size:170px 130px,230px 180px,120px 150px;
+ background-position:20px 30px,90px 70px,50px 110px;
+ animation:sparkDrift 5s linear infinite}
+@keyframes sparkDrift{from{background-position:20px 30px,90px 70px,50px 110px}
+ to{background-position:20px -100px,90px -110px,50px -40px}}
+@media(prefers-reduced-motion:reduce){
+ header::after,footer::before,.hero::before{animation:none!important;opacity:.45}}

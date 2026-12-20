@@ -491,3 +491,44 @@ canvas.stage,.scanwrap,.overlaywrap{touch-action:pan-y}
 .symlab,#finishName{display:none!important}
 .swatch{font-size:0}
 .designcard h3,.designcard p:not(.genprice){display:none}
+
+/* ===== v69 freehand scanner: big photo, selections underneath, decluttered ===== */
+#panel2.active{display:flex;flex-direction:column}
+#panel2>h2{display:none}
+#panel2 .drawbar{order:1;display:flex;gap:8px;justify-content:flex-end;margin:2px 0 6px}
+#panel2 #measureCanvas{order:2}
+#panel2 #sceneChips{order:3;flex-wrap:nowrap;overflow-x:auto;padding:6px 2px;scrollbar-width:none}
+#panel2 #sceneChips::-webkit-scrollbar{display:none}
+#panel2 .scenechip{flex:0 0 auto}
+#panel2 #editPanel{order:4}
+#panel2 #measureResult{order:5}
+#panel2 #advancedBox{order:6}
+#panel2>.btnrow{order:7}
+#panel2>.tiny-note{order:8}
+.drawbar .symbtn{min-width:56px;min-height:52px;font-size:1.35rem}
+.drawbar .symbtn.sel{background:linear-gradient(180deg,#ffb347,#ff7a00);color:#1a0e00;box-shadow:0 0 0 2px #ffd166,0 6px 18px rgba(255,122,0,.55)}
+canvas.stage.drawing{touch-action:none;cursor:crosshair}
+#photoCanvas.drawing{touch-action:none;cursor:crosshair}
+/* selections underneath: one clean row each, scroll sideways */
+#editPanel{padding:10px}
+#editPanel>h3,#editPanel .editstep,#editPanel .showothers{display:none}
+#editPanel .edittypegrid{display:flex;overflow-x:auto;gap:7px;padding:4px 2px;scrollbar-width:none}
+#editPanel .edittypegrid::-webkit-scrollbar{display:none}
+#editPanel .edittypebtn{flex:0 0 66px;min-height:60px}
+#editPanel .secondarytypes{display:none}
+#editPanel .editlist{display:flex;overflow-x:auto;gap:7px;padding:4px 2px;scrollbar-width:none}
+#editPanel .editlist::-webkit-scrollbar{display:none}
+#editPanel .edititem{flex:0 0 auto;width:auto;min-height:54px}
+#editPanel .editstatus{margin:2px 0;font-size:.85rem}
+#editPanel .confirmrow{margin-top:8px}
+#editPanel .confirmrow .bigbtn{flex:1}
+/* advanced tucked behind gear */
+body:not(.adv-open) #editEditor,
+body:not(.adv-open) #editPanel .btnrow:not(.confirmrow),
+body:not(.adv-open) #editPanel .addrow{display:none!important}
+#advancedBox{margin-top:10px}
+#advancedBox[hidden]{display:none!important}
+/* tough steel scanner frame + flame accent */
+#measureCanvas,#photoCanvas{border:3px solid #2b3442;outline:2px solid rgba(255,138,0,.55);box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 22px rgba(255,106,0,.22)}
+#advBtn.sel{background:linear-gradient(180deg,#ffb347,#ff7a00);color:#1a0e00}
+@media(prefers-reduced-motion:reduce){.drawbar .symbtn{transition:none}}

@@ -51,7 +51,7 @@ var S={
  spiralDia:60,spiralHeight:108,spiralRot:270,
  ocr:[],ocrSel:[],autoBox:null,scene:null,sceneSel:null,sceneQuad:null,sceneAssumption:'',
  fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100,
- editMode:false,addType:null,editType:null,showOtherTypes:true,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:'',multiSelect:false,multiSel:[],nudgeCorner:0,realistic:true,lightCache:null,activeParam:null,dimHits:[]
+ editMode:false,addType:null,editType:null,showOtherTypes:true,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:'',multiSelect:false,multiSel:[],nudgeCorner:0,realistic:true,lightCache:null,activeParam:null,dimHits:[],drawMode:true,freehand:null
 };
 function designById(id){for(var i=0;i<DESIGNS.length;i++)if(DESIGNS[i].id===id)return DESIGNS[i];return DESIGNS[0]}
 function fmtIn(inches){
@@ -97,6 +97,8 @@ function summaryText(){
   '\nPlacement angle: about '+Math.round(placementAngleDeg())+' degrees (auto-fitted to photo)'+
   ((function(){var el=selectedEl();return isFillable(el)?
     ('\nFill open space with '+(fillChoiceOf(el)==='window'?'window':'door')+', opening size '+fmtIn(elW(el))+' x '+fmtIn(elH(el))+' ('+(elW(el)*elH(el)/144).toFixed(1)+' sq ft)') :''})())+
+  ((function(){var el=selectedEl();return el&&el.measureRefs?
+    ('\nMeasurements estimated from the dimensions around the selected area ('+el.measureRefs+') with perspective correction: about '+el.measureConf+'% confidence, ±'+el.measureRange+'%. Your typed measurements always win. Final measurements are confirmed at the site visit — no estimate from a photo is guaranteed exact.') :''})())+
   (S.sceneAssumption?('\n'+S.sceneAssumption):'')+
   (S.measureNote?('\nYour edited measurements: '+S.measureNote):'')+
   (S.design.kind==='spiral'?('\nSpiral options: '+S.spiralDia+' in diameter · '+fmtIn(S.spiralHeight)+' floor-to-floor · '+S.spiralRot+' degree turn'):'')+
@@ -142,7 +144,7 @@ function setPhoto(img,url){
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  $('scanMsg').textContent='✔️ 📏';
  S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.ocr=[];S.ocrSel=[];S.autoBox=null;
- S.scene=null;S.sceneSel=null;S.editType=null;S.sceneQuad=null;S.sceneAssumption='';S.sceneOrig=null;S.sceneUndo=[];S.editMode=false;S.addType=null;S.measureNote='';S.multiSelect=false;S.multiSel=[];S.activeParam=null;S.dimHits=[];
+ S.scene=null;S.sceneSel=null;S.editType=null;S.sceneQuad=null;S.sceneAssumption='';S.sceneOrig=null;S.sceneUndo=[];S.editMode=false;S.addType=null;S.measureNote='';S.multiSelect=false;S.multiSel=[];S.activeParam=null;S.dimHits=[];S.freehand=null;S.drawMode=true;S.grayCache=null;
  S.fitQuad=null;S.fitManual=false;S.fitDirty=true;
  var ocrR=$('ocrResults');if(ocrR)ocrR.innerHTML='';var aiM=$('aiMsg');if(aiM)aiM.textContent='';
  var sc=$('sceneChips');if(sc)sc.innerHTML='';var sm=$('sceneMsg');if(sm)sm.textContent='';if(typeof renderEditPanel==='function')renderEditPanel();
@@ -271,6 +273,7 @@ function drawMeasure(){
    }
  });
  drawAIOverlay(x,c);
+ drawFreehandOn(c);
  computeMeasures();
 }
 /* Pure: tap vs scroll vs drag. A tap is short + nearly still; a mostly
@@ -289,8 +292,373 @@ function tapSelectionAction(currentSel,hitIndex){
  if(hitIndex===currentSel)return {action:'keep',sel:currentSel};
  return {action:'select',sel:hitIndex};
 }
+
+/* ---------- freehand section -> auto-corrected shape ----------
+   Draw around/over the area with a finger; on release the rough stroke
+   is auto-corrected into the appropriate clean shape (quad, trapezoid,
+   long thin quad, ellipse, arch), edge-snapped, classified, and the
+   category selections sit underneath the scanner to confirm/change. */
+/*FREEHAND-PURE-START*/
+function freehandAutoCorrect(rawPts,aspect){
+ aspect=aspect>0?aspect:1;
+ function cl(v,a,b){return Math.max(a,Math.min(b,v))}
+ if(!rawPts||rawPts.length<2)return null;
+ /* dedupe + smooth jitter (moving average, isotropic coords) */
+ var pts=[];
+ rawPts.forEach(function(p){
+  var q={x:cl(p.x,0,1),y:cl(p.y,0,1)};
+  var last=pts[pts.length-1];
+  if(!last||Math.hypot((q.x-last.x)*aspect,q.y-last.y)>0.004)pts.push(q);
+ });
+ if(pts.length<2)return null;
+ /* no heavy smoothing: corners must stay where the finger put them */
+ var xs=pts.map(function(p){return p.x}),ys=pts.map(function(p){return p.y});
+ var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs);
+ var y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+ var bw=Math.max(0.01,x1-x0),bh=Math.max(0.01,y1-y0);
+ var isoW=bw*aspect,isoH=bh;
+ var perim=0,i;
+ for(i=1;i<pts.length;i++)perim+=Math.hypot((pts[i].x-pts[i-1].x)*aspect,pts[i].y-pts[i-1].y);
+ var closure=Math.hypot((pts[pts.length-1].x-pts[0].x)*aspect,pts[pts.length-1].y-pts[0].y);
+ var closed=closure<Math.max(0.06,perim*0.22);
+ var area2=0;
+ for(i=0;i<pts.length;i++){var p=pts[i],q=pts[(i+1)%pts.length];area2+=p.x*aspect*q.y-q.x*aspect*p.y}
+ var area=Math.abs(area2)/2;
+ /* PCA orientation / elongation (isotropic) */
+ var mx=0,my=0;pts.forEach(function(p){mx+=p.x*aspect;my+=p.y});mx/=pts.length;my/=pts.length;
+ var sxx=0,syy=0,sxy=0;
+ pts.forEach(function(p){var dx=p.x*aspect-mx,dy=p.y-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy});
+ var theta=0.5*Math.atan2(2*sxy,sxx-syy);
+ var lam1=(sxx+syy)/2+Math.sqrt(Math.pow((sxx-syy)/2,2)+sxy*sxy);
+ var lam2=Math.max(1e-9,(sxx+syy)/2-Math.sqrt(Math.pow((sxx-syy)/2,2)+sxy*sxy));
+ var elong=Math.sqrt(lam1/lam2);
+ var axisDeg=Math.abs(theta*180/Math.PI);if(axisDeg>90)axisDeg=180-axisDeg;
+ function bboxQuad(){return[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}]}
+ function orderQuad(q){
+  var cx=0,cy=0;q.forEach(function(p){cx+=p.x;cy+=p.y});cx/=q.length;cy/=q.length;
+  q=q.slice().sort(function(a,b){
+   return Math.atan2(a.y-cy,(a.x-cx)*aspect)-Math.atan2(b.y-cy,(b.x-cx)*aspect);
+  });
+  /* start at top-left-ish, go clockwise in screen coords */
+  var start=0,best=1e9;
+  q.forEach(function(p,i){var d=(p.x-x0)*aspect+(p.y-y0);if(d<best){best=d;start=i}});
+  var out=[];for(var k=0;k<q.length;k++)out.push(q[(start+k)%q.length]);
+  /* ensure TL,TR,BR,BL winding (signed area positive in screen coords) */
+  var sa=0;for(var j=0;j<out.length;j++){var a=out[j],b=out[(j+1)%out.length];sa+=a.x*b.y-b.x*a.y}
+  if(sa<0){out=[out[0],out[3],out[2],out[1]]}
+  return out.map(function(p){return{x:cl(p.x,0.003,0.997),y:cl(p.y,0.003,0.997)}});
+ }
+ function hull(points){
+  var P=points.map(function(p){return{x:p.x*aspect,y:p.y,ox:p.x,oy:p.y}})
+    .sort(function(a,b){return a.x-b.x||a.y-b.y});
+  if(P.length<3)return P;
+  function cross(o,a,b){return(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x)}
+  var lower=[],upper=[];
+  P.forEach(function(p){
+   while(lower.length>=2&&cross(lower[lower.length-2],lower[lower.length-1],p)<=1e-7)lower.pop();
+   lower.push(p);
+  });
+  for(var i=P.length-1;i>=0;i--){var p=P[i];
+   while(upper.length>=2&&cross(upper[upper.length-2],upper[upper.length-1],p)<=1e-7)upper.pop();
+   upper.push(p);
+  }
+  lower.pop();upper.pop();
+  return lower.concat(upper).map(function(p){return{x:p.ox,y:p.oy}});
+ }
+ function simplifyTo4(h){
+  /* repeatedly drop the vertex whose removal loses least area */
+  var q=h.slice();
+  function triArea(a,b,c){return Math.abs((b.x-a.x)*aspect*(c.y-a.y)-(c.x-a.x)*aspect*(b.y-a.y))/2}
+  while(q.length>4){
+   var drop=0,least=1e18;
+   for(var i=0;i<q.length;i++){
+    var a=q[(i+q.length-1)%q.length],b=q[i],c=q[(i+1)%q.length];
+    var ar=triArea(a,b,c);if(ar<least){least=ar;drop=i}
+   }
+   q.splice(drop,1);
+  }
+  return q;
+ }
+ /* arch: curved top, straight sides/bottom */
+ var topPts=pts.filter(function(p){return p.y<y0+bh*0.38});
+ var topCenter=topPts.filter(function(p){return p.x>x0+bw*0.32&&p.x<x1-bw*0.32});
+ var topSides=topPts.filter(function(p){return p.x<x0+bw*0.07||p.x>x1-bw*0.07});
+ if(closed&&topCenter.length&&topSides.length&&bh>bw*0.7){
+  var centerTop=Math.min.apply(null,topCenter.map(function(p){return p.y}));
+  var sideTop=Math.min.apply(null,topSides.map(function(p){return p.y}));
+  var bottomPts=pts.filter(function(p){return p.y>y1-bh*0.05});
+  var bottomSpread=bottomPts.length?(Math.max.apply(null,bottomPts.map(function(p){return p.x}))-Math.min.apply(null,bottomPts.map(function(p){return p.x}))):0;
+  if(sideTop-centerTop>bh*0.13&&bottomSpread>bw*0.62){
+   return{shape:'arch',quad:bboxQuad(),angle:0,closed:true,aspect:isoW/Math.max(isoH,0.01)};
+  }
+ }
+ /* circle / ellipse: closed loop, round bbox, steady radius, wide sweep */
+ var cx=(x0+x1)/2,cy=(y0+y1)/2;
+ var radii=pts.map(function(p){return Math.hypot((p.x-cx)*aspect,p.y-cy)});
+ var rMean=radii.reduce(function(a,b){return a+b},0)/radii.length;
+ var rVar=Math.sqrt(radii.reduce(function(a,r){return a+Math.pow(r-rMean,2)},0)/radii.length);
+ var angles={};pts.forEach(function(p){
+  var a=Math.atan2(p.y-cy,(p.x-cx)*aspect);
+  angles[Math.floor(((a+Math.PI)/(Math.PI/4)))%8]=1;
+ });
+ var sweep=Object.keys(angles).length;
+ var roundness=Math.min(isoW,isoH)/Math.max(isoW,isoH);
+ var fillRatio=area/Math.max(0.0001,isoW*isoH);
+ var hullCount=hull(pts).length;
+ if(closed&&hullCount>=9&&sweep>=6&&roundness>0.62&&rMean>0.03&&rVar/rMean<0.17&&fillRatio>0.72&&fillRatio<0.86){
+  return{shape:'ellipse',quad:bboxQuad(),angle:0,closed:true,aspect:isoW/Math.max(isoH,0.01)};
+ }
+ /* open line stroke (along stairs/rail/beam): thin quad around the line */
+ var lineLike=!closed&&(area<0.16*isoW*isoH||elong>3.2);
+ if(lineLike&&perim>0.08){
+  var ux=Math.cos(theta),uy=Math.sin(theta);
+  var us=pts.map(function(p){return(p.x*aspect-mx)*ux+(p.y-my)*uy});
+  var vs=pts.map(function(p){return-(p.x*aspect-mx)*uy+(p.y-my)*ux});
+  var u0=Math.min.apply(null,us),u1=Math.max.apply(null,us);
+  var v0=Math.min.apply(null,vs),v1=Math.max.apply(null,vs);
+  var thick=Math.max(v1-v0,0.045);
+  var vc=(v0+v1)/2;
+  function corner(u,v){return{x:cl((mx+u*ux-v*uy)/aspect,0.003,0.997),y:cl(my+u*uy+v*ux,0.003,0.997)}}
+  var quad=orderQuad([corner(u0,vc-thick/2),corner(u1,vc-thick/2),corner(u1,vc+thick/2),corner(u0,vc+thick/2)]);
+  var slope=Math.abs(Math.atan2(quad[1].y-quad[0].y,(quad[1].x-quad[0].x)*aspect)*180/Math.PI);
+  return{shape:(slope>12&&slope<68)?'trapezoid':'thin',quad:quad,angle:slope,closed:false,aspect:(u1-u0)/thick};
+ }
+ /* closed loop -> hull simplified to 4 corners (perspective quad) */
+ var h=hull(pts),quad2;
+ if(h.length>=4)quad2=orderQuad(simplifyTo4(h));
+ else quad2=bboxQuad();
+ /* straighten near-axis edges (jitter removal) */
+ function straighten(q){
+  q=q.map(function(p){return{x:p.x,y:p.y}});
+  if(Math.abs(q[0].y-q[1].y)<0.025){var y=(q[0].y+q[1].y)/2;q[0].y=y;q[1].y=y}
+  if(Math.abs(q[3].y-q[2].y)<0.025){var y2=(q[3].y+q[2].y)/2;q[3].y=y2;q[2].y=y2}
+  if(Math.abs(q[0].x-q[3].x)<0.025){var x=(q[0].x+q[3].x)/2;q[0].x=x;q[3].x=x}
+  if(Math.abs(q[1].x-q[2].x)<0.025){var x2=(q[1].x+q[2].x)/2;q[1].x=x2;q[2].x=x2}
+  return q;
+ }
+ quad2=straighten(quad2);
+ var topSlope=Math.abs(Math.atan2(quad2[1].y-quad2[0].y,(quad2[1].x-quad2[0].x)*aspect)*180/Math.PI);
+ var leftH=Math.abs(quad2[3].y-quad2[0].y),rightH=Math.abs(quad2[2].y-quad2[1].y);
+ var heightRatio=Math.min(leftH,rightH)/Math.max(leftH,rightH,0.01);
+ var shape='quad';
+ if(isoW/Math.max(isoH,0.01)>3||isoH/Math.max(isoW,0.01)>3)shape='thin';
+ else if(topSlope>9||heightRatio<0.72)shape='trapezoid';
+ return{shape:shape,quad:quad2,angle:topSlope,closed:closed,aspect:isoW/Math.max(isoH,0.01)};
+}
+/*FREEHAND-PURE-END*/
+function freehandSuggestType(res,quad){
+ /* overlap with an auto-detected element wins (detector already looked) */
+ var box={x0:Math.min(quad[0].x,quad[3].x),y0:Math.min(quad[0].y,quad[1].y),
+          x1:Math.max(quad[1].x,quad[2].x),y1:Math.max(quad[2].y,quad[3].y)};
+ if(S.scene){
+  var best=null,bestIou=0.22;
+  S.scene.elements.forEach(function(el){
+   if(el.type==='wall'||el.type==='floor')return;
+   var ix=Math.max(0,Math.min(box.x1,el.box.x1)-Math.max(box.x0,el.box.x0));
+   var iy=Math.max(0,Math.min(box.y1,el.box.y1)-Math.max(box.y0,el.box.y0));
+   var inter=ix*iy;
+   var union=(box.x1-box.x0)*(box.y1-box.y0)+(el.box.x1-el.box.x0)*(el.box.y1-el.box.y0)-inter;
+   var iou=union>0?inter/union:0;
+   var cx=(box.x0+box.x1)/2,cy=(box.y0+box.y1)/2;
+   if(cx>el.box.x0&&cx<el.box.x1&&cy>el.box.y0&&cy<el.box.y1)iou=Math.max(iou,0.3);
+   if(iou>bestIou){bestIou=iou;best=el}
+  });
+  if(best)return best.type;
+ }
+ /* photo content: dark inside vs surround = open space to fill */
+ var dark=false;
+ if(S.img){
+  try{
+   var W=160,H=Math.max(40,Math.round(160*S.img.naturalHeight/S.img.naturalWidth));
+   var c=document.createElement('canvas');c.width=W;c.height=H;
+   var x=c.getContext('2d');x.drawImage(S.img,0,0,W,H);
+   var px=x.getImageData(0,0,W,H).data;
+   function mean(x0,y0,x1,y1){
+    var s=0,n=0;
+    for(var yy=Math.max(0,Math.floor(y0*H));yy<Math.min(H,y1*H);yy+=2)
+     for(var xx=Math.max(0,Math.floor(x0*W));xx<Math.min(W,x1*W);xx+=2){
+      var i=(yy*W+xx)*4;s+=0.299*px[i]+0.587*px[i+1]+0.114*px[i+2];n++;
+     }
+    return n?s/n:128;
+   }
+   var inM=mean(box.x0+0.03,box.y0+0.03,box.x1-0.03,box.y1-0.03);
+   var outM=(mean(box.x0-0.08,box.y0,box.x0-0.01,box.y1)+mean(box.x1+0.01,box.y0,box.x1+0.08,box.y1))/2;
+   dark=inM<outM-28&&inM<115;
+  }catch(e){}
+ }
+ var w=box.x1-box.x0,h=box.y1-box.y0,asp=res.aspect||1;
+ if(res.shape==='ellipse')return 'spiral';
+ if(res.shape==='arch')return h>w*1.25?(dark?'open-space':'door'):'window';
+ if(res.shape==='trapezoid'&&res.angle>=16&&res.angle<=62)return 'stairs';
+ if(res.shape==='thin'){
+  if(res.angle>=16&&res.angle<=62)return 'stairs';
+  if(asp<0.4)return 'beam';
+  return box.y0<0.38?'beam':(h<0.16?'rail':'fence');
+ }
+ if(dark&&(h>w*0.9||box.y1>0.72))return 'open-space';
+ if(w>0.55&&asp>1.55&&box.y1>0.62)return 'garage-door';
+ if(h>w*1.45)return dark?'open-space':'door';
+ if(asp>1.9)return box.y1>0.7?'gate':'fence';
+ if(asp>1.25)return 'window-guard';
+ if(h>w*0.95)return dark?'open-space':'window';
+ return 'window';
+}
+function finishFreehand(points){
+ S.freehand=null;
+ if(!S.img||!points||points.length<2)return;
+ var aspect=S.img.naturalWidth/Math.max(1,S.img.naturalHeight);
+ var res=freehandAutoCorrect(points,aspect);
+ if(!res){drawMeasure();return}
+ var quad=res.quad;
+ var type=freehandSuggestType(res,quad);
+ if(!S.scene)S.scene={elements:[],floorY:0.82,floorConf:0};
+ pushSceneUndo();
+ var el={id:'freehand-'+Date.now()+'-'+Math.round(Math.random()*1e6),
+  type:type,label:TYPE_SINGULAR[type],conf:90,added:true,edited:true,freehand:true,
+  shape:res.shape,quad:quad,
+  box:{x0:Math.min(quad[0].x,quad[3].x),y0:Math.min(quad[0].y,quad[1].y),
+       x1:Math.max(quad[1].x,quad[2].x),y1:Math.max(quad[2].y,quad[3].y)}};
+ if(type==='open-space'||type==='opening'){
+  el.baseLabel='Empty Opening — fits a door/window';
+  el.openState='empty-opening';el.needsFill=true;
+ }
+ if(type==='stairs'||type==='spiral'){
+  el.subtype=type==='spiral'?'spiral':'porch';
+  el.stepCount=type==='spiral'?12:6;el.autoSteps=el.stepCount;
+  el.angle=Math.round(res.angle||35);
+  el.slopeLine=[{x:quad[3].x,y:quad[3].y},{x:quad[1].x,y:quad[1].y}];
+ }
+ if(res.shape==='quad'||res.shape==='trapezoid')snapQuadToEdges(el);
+ S.scene.elements.push(el);
+ prepareSceneElements();renumberScene();estimateFromSurroundings(el);
+ S.addType=null;S.editType=type;
+ S.sceneSel=S.scene.elements.length-1;
+ if(S.multiSelect){if(S.multiSel.indexOf(el.id)<0)S.multiSel.push(el.id)}
+ else S.multiSel=[el.id];
+ applyEditedToPlacement(el,false);
+ renderSceneChips();renderEditPanel();drawMeasure();
+ editMsg(el.label+' ✏️ '+fmtIn(elW(el))+' × '+fmtIn(elH(el)));
+ var under=$('editPanel');
+ if(under&&curStep===2)under.scrollIntoView({behavior:reduced?'auto':'smooth',block:'nearest'});
+}
+function syncDrawUI(){
+ var on=!!S.drawMode;
+ ['drawBtn','drawBtn1'].forEach(function(id){
+  var b=$(id);if(!b)return;
+  b.setAttribute('aria-pressed',on?'true':'false');
+  b.classList.toggle('sel',on);
+ });
+ ['measureCanvas','photoCanvas'].forEach(function(id){
+  var c=$(id);if(c)c.classList.toggle('drawing',on);
+ });
+ syncEditTouchAction();
+}
+function setDrawMode(on){
+ S.drawMode=!!on;
+ if(S.drawMode){S.editMode=false;S.addType=null}
+ syncDrawUI();drawMeasure();
+}
+function canvasNormPoint(canvas,e){
+ var r=canvas.getBoundingClientRect();
+ return{x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)};
+}
+function wireFreehand(canvas,after){
+ if(!canvas)return;
+ canvas.addEventListener('pointerdown',function(e){
+  if(!S.drawMode||!S.img||S.editMode||S.addType)return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  e.preventDefault();
+  try{canvas.setPointerCapture(e.pointerId)}catch(err){}
+  S.freehand={id:e.pointerId,pts:[canvasNormPoint(canvas,e)],t:Date.now()};
+ });
+ canvas.addEventListener('pointermove',function(e){
+  var f=S.freehand;
+  if(!f||e.pointerId!==f.id)return;
+  e.preventDefault();
+  var p=canvasNormPoint(canvas,e),last=f.pts[f.pts.length-1];
+  if(Math.hypot(p.x-last.x,p.y-last.y)>0.003){f.pts.push(p);if(canvas.id==='measureCanvas')drawMeasure();else drawFreehandOn(canvas)}
+ });
+ function done(e,cancelled){
+  var f=S.freehand;
+  if(!f||e.pointerId!==f.id)return;
+  S.freehand=null;
+  if(cancelled){if(canvas.id==='measureCanvas')drawMeasure();else drawFreehandOn(canvas);return}
+  var pts=f.pts;
+  var span=0;
+  if(pts.length>1){
+   var xs=pts.map(function(p){return p.x}),ys=pts.map(function(p){return p.y});
+   span=Math.max(Math.max.apply(null,xs)-Math.min.apply(null,xs),
+                 Math.max.apply(null,ys)-Math.min.apply(null,ys));
+  }
+  if(span<0.02){
+   /* a tap, not a drawing: keep tap-to-select behavior */
+   drawMeasure();
+   if(canvas.id==='measureCanvas')handleMeasureTap(editHitTest(e),e);
+   return;
+  }
+  if(after)after();
+  finishFreehand(pts);
+ }
+ canvas.addEventListener('pointerup',function(e){done(e,false)});
+ canvas.addEventListener('pointercancel',function(e){done(e,true)});
+}
+function drawFreehandOn(canvas){
+ if(canvas.id==='photoCanvas'&&S.img){
+  var x=canvas.getContext('2d');
+  x.drawImage(S.img,0,0,canvas.width,canvas.height);
+ }
+ var f=S.freehand;
+ if(!f||f.pts.length<2)return;
+ var c=canvas,x2=c.getContext('2d');
+ x2.save();
+ x2.strokeStyle='#ffb347';x2.lineWidth=Math.max(4,c.width/240);
+ x2.lineCap='round';x2.lineJoin='round';
+ x2.shadowColor='#ff8a00';x2.shadowBlur=12;
+ x2.beginPath();
+ f.pts.forEach(function(p,i){
+  if(i===0)x2.moveTo(p.x*c.width,p.y*c.height);
+  else x2.lineTo(p.x*c.width,p.y*c.height);
+ });
+ x2.stroke();x2.restore();
+}
+function declutterScanner(){
+ var panel=$('panel2'),canvas=$('measureCanvas'),edit=$('editPanel');
+ if(!panel||!canvas)return;
+ /* selections underneath the scanner */
+ var chips=$('sceneChips');
+ if(chips&&canvas.nextSibling!==chips)canvas.parentNode.insertBefore(chips,canvas.nextSibling);
+ /* advanced tools tucked behind ⚙️ */
+ var adv=document.createElement('div');
+ adv.id='advancedBox';adv.hidden=true;
+ panel.querySelectorAll('.aitools:not(.editpanel)').forEach(function(n){adv.appendChild(n)});
+ ['modeBtns','tapHint'].forEach(function(id){var n=$(id);if(n)adv.appendChild(n)});
+ panel.querySelectorAll(':scope > .fields').forEach(function(n){adv.appendChild(n)});
+ var undo=$('undoBtn');
+ if(undo&&undo.parentNode)adv.appendChild(undo.parentNode);
+ if(edit&&edit.nextSibling)panel.insertBefore(adv,edit.nextSibling);
+ else panel.appendChild(adv);
+ var confirm=$('editConfirmBtn');
+ if(confirm&&confirm.parentNode)confirm.parentNode.classList.add('confirmrow');
+ var gear=$('advBtn');
+ if(gear)gear.addEventListener('click',function(){
+  var open=adv.hidden;
+  adv.hidden=!open;
+  document.body.classList.toggle('adv-open',open);
+  gear.setAttribute('aria-pressed',open?'true':'false');
+  gear.classList.toggle('sel',open);
+ });
+ ['drawBtn','drawBtn1'].forEach(function(id){
+  var b=$(id);
+  if(b)b.addEventListener('click',function(){setDrawMode(!S.drawMode)});
+ });
+ wireFreehand(canvas,null);
+ wireFreehand($('photoCanvas'),function(){goStep(2)});
+ syncDrawUI();
+}
+
 var measureGesture=null;
 $('measureCanvas').addEventListener('pointerdown',function(e){
+ if(S.drawMode&&S.img&&!S.editMode&&!S.addType)return; /* freehand handler owns it */
  if(!S.img){$('tapHint').textContent='📷';return}
  /* Record only — nothing selects, deselects, or drops a tape point on
     touch-down, so starting a scroll can never lose the selection. */
@@ -298,6 +666,7 @@ $('measureCanvas').addEventListener('pointerdown',function(e){
    hit:editHitTest(e),dragStarted:false,scrolled:false};
 });
 $('measureCanvas').addEventListener('pointermove',function(e){
+ if(S.freehand)return;
  var g=measureGesture;
  if(!g||e.pointerId!==g.id)return;
  var dx=e.clientX-g.x,dy=e.clientY-g.y;
@@ -367,6 +736,7 @@ function syncEditTouchAction(){
     captures touch on the canvas for dragging corners/boxes. */
  var c=$('measureCanvas');if(!c)return;
  c.classList.toggle('editing',!!(S.editMode||S.addType));
+ c.classList.toggle('drawing',!!S.drawMode&&!S.editMode&&!S.addType);
 }
 $('undoBtn').addEventListener('click',function(){
  var m=S.tapOrder.pop();if(m)S.pts[m].pop();S.fitManual=false;drawMeasure();buildModel();renderOverlay();
@@ -2492,7 +2862,9 @@ function analyzePhoto(auto){
  try{px=x.getImageData(0,0,W,H).data}
  catch(e){sceneMsg('✕ 🔍 📏');return null}
  var res=sceneAnalyzePixels(px,W,H);
- S.scene=res;S.sceneSel=null;S.editType=null;S.addType=null;S.sceneUndo=[];S.measureNote='';
+ var keepFree=(S.scene?S.scene.elements:[]).filter(function(e){return e.freehand});
+ S.scene=res;
+ keepFree.forEach(function(e){res.elements.push(e)});S.sceneSel=null;S.editType=null;S.addType=null;S.sceneUndo=[];S.measureNote='';
  prepareSceneElements();
  S.sceneOrig=cloneScene();
  renderSceneChips();renderEditPanel();drawMeasure();
@@ -2722,11 +3094,25 @@ function drawSceneOverlay(x,c){
    x.lineWidth=active?Math.max(4,c.width/220):(sel?Math.max(3.5,c.width/260):Math.max(2,c.width/420));
    x.setLineDash(sel?[]:[10,8]);
    x.beginPath();
-   el.quad.forEach(function(p,j){
-     if(j===0)x.moveTo(p.x*c.width,p.y*c.height);
-     else x.lineTo(p.x*c.width,p.y*c.height);
-   });
-   x.closePath();x.stroke();x.setLineDash([]);
+   if(el.shape==='ellipse'){
+     var ecx=(el.quad[0].x+el.quad[2].x)/2*c.width,ecy=(el.quad[0].y+el.quad[2].y)/2*c.height;
+     var erx=Math.abs(el.quad[1].x-el.quad[0].x)/2*c.width,ery=Math.abs(el.quad[3].y-el.quad[0].y)/2*c.height;
+     if(x.ellipse)x.ellipse(ecx,ecy,Math.max(4,erx),Math.max(4,ery),0,0,7);
+     else x.arc(ecx,ecy,Math.max(4,(erx+ery)/2),0,7);
+   }else if(el.shape==='arch'){
+     var aq=el.quad.map(function(p){return{x:p.x*c.width,y:p.y*c.height}});
+     var archR=(aq[1].x-aq[0].x)/2,archCy=aq[0].y+archR;
+     x.moveTo(aq[3].x,aq[3].y);x.lineTo(aq[0].x,archCy);
+     x.arc((aq[0].x+aq[1].x)/2,archCy,Math.max(4,archR),Math.PI,0);
+     x.lineTo(aq[2].x,aq[2].y);x.closePath();
+   }else{
+     el.quad.forEach(function(p,j){
+       if(j===0)x.moveTo(p.x*c.width,p.y*c.height);
+       else x.lineTo(p.x*c.width,p.y*c.height);
+     });
+     x.closePath();
+   }
+   x.stroke();x.setLineDash([]);
    if(!sel){x.restore();return}
    /* small label, normal size like the rest of the compact UI */
    var num=S.multiSelect?((selPos+1)+' · '):'';
@@ -3014,7 +3400,174 @@ function sceneScalePpi(){
  }
  return S.img?S.img.naturalWidth/240:50;
 }
+
+/* ---------- measurement from surrounding dimensions ----------
+   On-device code (no external AI API): standard sizes around the
+   selected area + brick/block courses + tape OCR/calibration +
+   user-typed sizes are combined, perspective-weighted by depth,
+   into width/height with confidence and a ± range. Typed wins. */
+/*MEASURE-PURE-START*/
+function combineReferences(refs,targetY){
+ /* refs: [{ppi,conf,y,sym}] -> weighted, depth-adjusted scale */
+ refs=(refs||[]).filter(function(r){return r&&r.ppi>2&&r.ppi<400&&r.conf>0});
+ if(!refs.length)return null;
+ /* reject outliers vs weighted median */
+ var sorted=refs.slice().sort(function(a,b){return a.ppi-b.ppi});
+ var totW=sorted.reduce(function(a,r){return a+r.conf},0),acc=0,med=sorted[0].ppi;
+ for(var i=0;i<sorted.length;i++){acc+=sorted[i].conf;if(acc>=totW/2){med=sorted[i].ppi;break}}
+ var kept=refs.filter(function(r){return r.ppi>med*0.55&&r.ppi<med*1.8});
+ if(kept.length)refs=kept;
+ /* perspective: log(scale) vs vertical position (depth proxy) */
+ var ppi=null;
+ if(refs.length>=3){
+  var ys=refs.map(function(r){return r.y==null?0.5:r.y});
+  var ySpread=Math.max.apply(null,ys)-Math.min.apply(null,ys);
+  if(ySpread>0.18){
+   var sw=0,sx=0,sy=0,sxx=0,sxy=0;
+   refs.forEach(function(r){
+    var w=r.conf,x=r.y==null?0.5:r.y,y=Math.log(r.ppi);
+    sw+=w;sx+=w*x;sy+=w*y;sxx+=w*x*x;sxy+=w*x*y;
+   });
+   var den=sw*sxx-sx*sx;
+   if(Math.abs(den)>1e-9){
+    var slope=(sw*sxy-sx*sy)/den;
+    slope=Math.max(-1.6,Math.min(1.6,slope));
+    var intercept=(sy-slope*sx)/sw;
+    ppi=Math.exp(intercept+slope*(targetY==null?0.5:targetY));
+   }
+  }
+ }
+ if(!ppi){
+  var wSum=0,pSum=0;
+  refs.forEach(function(r){
+   var depthW=1/(1+Math.abs((r.y==null?0.5:r.y)-(targetY==null?0.5:targetY))*2.2);
+   var w=r.conf*depthW;wSum+=w;pSum+=w*r.ppi;
+  });
+  ppi=pSum/wSum;
+ }
+ /* consistency -> confidence + range */
+ var dev=0,wTot=0;
+ refs.forEach(function(r){dev+=r.conf*Math.abs(Math.log(r.ppi/ppi));wTot+=r.conf});
+ dev=wTot?dev/wTot:0.2;
+ var baseConf=refs.reduce(function(a,r){return a+r.conf},0)/refs.length;
+ var conf=Math.round(Math.max(35,Math.min(98,
+   baseConf*(refs.length>=3?1:refs.length===2?0.9:0.78)-dev*55)));
+ var rangePct=Math.round(Math.max(2,Math.min(28,dev*70+(refs.length<2?9:refs.length<3?5:2))));
+ var syms=[];
+ refs.forEach(function(r){if(r.sym&&syms.indexOf(r.sym)<0)syms.push(r.sym)});
+ return{ppi:ppi,conf:conf,rangePct:rangePct,syms:syms,count:refs.length};
+}
+/*MEASURE-PURE-END*/
+var STANDARD_SIZES={
+ door:{w:36,h:80,sym:'🚪'},window:{w:36,h:48,sym:'🪟'},
+ 'window-guard':{w:36,h:48,sym:'🪟'},'garage-door':{w:96,h:84,sym:'🚗'},
+ gate:{w:48,h:48,sym:'⛩️'},fence:{h:48,sym:'🏡'},rail:{h:36,sym:'〰️'},
+ 'open-space':{w:36,sym:'⬜'},opening:{w:36,sym:'⬜'},
+ spiral:{w:60,h:108,sym:'🌀'},beam:{h:12,sym:'🏗️'}
+};
+function brickCoursePpi(el){
+ /* horizontal mortar-line periodicity beside the selected area:
+    brick course 2.625in (2.25 brick + mortar) or block course 8in */
+ if(!S.img)return null;
+ try{
+  var W=320,H=Math.max(80,Math.round(320*S.img.naturalHeight/S.img.naturalWidth));
+  if(!S.grayCache||S.grayCache.W!==W){
+   var c=document.createElement('canvas');c.width=W;c.height=H;
+   var x=c.getContext('2d');x.drawImage(S.img,0,0,W,H);
+   var px=x.getImageData(0,0,W,H).data,gray=new Float32Array(W*H);
+   for(var i=0;i<W*H;i++)gray[i]=0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2];
+   S.grayCache={W:W,H:H,gray:gray};
+  }
+  var G=S.grayCache,g=G.gray;
+  var x0=Math.max(0,Math.floor((el.box.x0-0.22)*W)),x1=Math.min(W,Math.ceil((el.box.x1+0.22)*W));
+  var y0=Math.max(1,Math.floor(el.box.y0*H)),y1=Math.min(H-1,Math.ceil(el.box.y1*H));
+  if(y1-y0<30||x1-x0<20)return null;
+  var prof=new Float32Array(y1-y0);
+  for(var yy=y0;yy<y1;yy++){
+   var s=0,n=0;
+   for(var xx=x0;xx<x1;xx+=2){s+=Math.abs(g[yy*W+xx]-g[(yy-1)*W+xx]);n++}
+   prof[yy-y0]=n?s/n:0;
+  }
+  var bestLag=0,bestScore=0;
+  for(var lag=4;lag<=Math.min(90,prof.length-4);lag++){
+   var score=0,cnt=0;
+   for(var j=0;j+lag<prof.length;j++){score+=prof[j]*prof[j+lag];cnt++}
+   score/=Math.max(1,cnt);
+   /* prefer fundamental period over multiples */
+   score/=1+lag/90;
+   if(score>bestScore){bestScore=score;bestLag=lag}
+  }
+  if(!bestLag)return null;
+  var scale=S.img.naturalWidth/W; /* analysis px -> photo px */
+  var periodPhotoPx=bestLag*scale;
+  /* choose course height giving a plausible scale */
+  var options=[2.625,8].map(function(course){
+   return{ppi:periodPhotoPx/course,course:course};
+  }).filter(function(o){return o.ppi>3&&o.ppi<160});
+  if(!options.length)return null;
+  var pick=options.sort(function(a,b){
+   return Math.abs(Math.log(a.ppi/28))-Math.abs(Math.log(b.ppi/28));
+  })[0];
+  return{ppi:pick.ppi,conf:42,y:(el.box.y0+el.box.y1)/2,sym:'🧱'};
+ }catch(e){return null}
+}
+function surroundingReferences(el){
+ var refsX=[],refsY=[];
+ var cy=(el.box.y0+el.box.y1)/2;
+ var tape=ppiNow();
+ if(tape){refsX.push({ppi:tape,conf:98,y:cy,sym:'📏'});
+           refsY.push({ppi:tape,conf:98,y:cy,sym:'📏'})}
+ if(S.ocr&&S.ocr.length&&tape){
+  refsX.push({ppi:tape,conf:90,y:cy,sym:'🔢'});
+ }
+ if(S.scene)S.scene.elements.forEach(function(o){
+  if(o===el||o.type==='wall'||o.type==='floor')return;
+  var oy=(o.box.y0+o.box.y1)/2;
+  var dist=Math.hypot((o.box.x0+o.box.x1-el.box.x0-el.box.x1)/2,oy-cy);
+  var near=1/(1+dist*1.6);
+  if(o.userW>0)refsX.push({ppi:pxDist(o.quad[0],o.quad[1])/o.userW,conf:97*near+8,y:oy,sym:'✏️'});
+  if(o.userH>0)refsY.push({ppi:pxDist(o.quad[0],o.quad[3])/o.userH,conf:97*near+8,y:oy,sym:'✏️'});
+  var std=STANDARD_SIZES[o.type];
+  if(std&&!o.added){
+   var conf=Math.max(30,(o.conf||55)*0.82)*near+6;
+   if(std.w&&!(o.userW>0))refsX.push({ppi:pxDist(o.quad[0],o.quad[1])/std.w,conf:conf,y:oy,sym:std.sym});
+   if(std.h&&!(o.userH>0))refsY.push({ppi:pxDist(o.quad[0],o.quad[3])/std.h,conf:conf,y:oy,sym:std.sym});
+  }
+  if(o.type==='stairs'&&(o.stepCount||o.autoSteps)){
+   var steps=o.stepCount||o.autoSteps;
+   refsY.push({ppi:pxDist(o.quad[0],o.quad[3])/(steps*7.5),conf:52*near+6,y:oy,sym:'🪜'});
+  }
+ });
+ var brick=brickCoursePpi(el);
+ if(brick){refsY.push(brick);refsX.push({ppi:brick.ppi,conf:brick.conf-8,y:brick.y,sym:'🧱'})}
+ return{x:refsX,y:refsY};
+}
+function estimateFromSurroundings(el){
+ if(!el||!S.img)return null;
+ var refs=surroundingReferences(el);
+ var cy=(el.box.y0+el.box.y1)/2;
+ var cx=combineReferences(refs.x,cy),cyv=combineReferences(refs.y,cy);
+ if(!cx&&!cyv)return null;
+ if(!cx)cx=cyv;if(!cyv)cyv=cx;
+ var wPx=pxDist(el.quad[0],el.quad[1]),hPx=pxDist(el.quad[0],el.quad[3]);
+ if(!(el.userW>0))el.autoW=Math.max(4,wPx/cx.ppi);
+ if(!(el.userH>0))el.autoH=Math.max(4,hPx/cyv.ppi);
+ el.measureConf=Math.round((cx.conf+cyv.conf)/2);
+ el.measureRange=Math.max(cx.rangePct,cyv.rangePct);
+ el.measureRefs=(cx.syms.concat(cyv.syms)).filter(function(s,i,a){return a.indexOf(s)===i}).join('');
+ el.measureCount=cx.count+cyv.count;
+ return el;
+}
+function recalibrateFromTyped(source){
+ if(S.recalibrating||!S.scene)return;
+ S.recalibrating=true;
+ S.scene.elements.forEach(function(o){
+  if(o!==source&&!(o.userW>0)&&!(o.userH>0))estimateFromSurroundings(o);
+ });
+ S.recalibrating=false;
+}
 function initElementMeasures(el){
+ if(el.autoW==null||el.autoH==null)estimateFromSurroundings(el);
  var ppi=sceneScalePpi();
  if(el.autoW==null)el.autoW=Math.max(6,pxDist(el.quad[0],el.quad[1])/ppi);
  if(el.autoH==null)el.autoH=(el.type==='wall'||el.type==='floor')?(parseFloat(($('railHeightIn')||{}).value)||36):Math.max(6,pxDist(el.quad[0],el.quad[3])/ppi);
@@ -3085,6 +3638,7 @@ function suggestDesignFor(el){
 function applyEditedToPlacement(el,announce){
  if(!el)return;
  initElementMeasures(el);
+ if(el.userW>0||el.userH>0)recalibrateFromTyped(el);
  S.widthIn=elW(el);S.heightIn=elH(el);S.measured=true;
  syncManualFields();
  if(el.type!=='wall'&&el.type!=='floor'){
@@ -3644,7 +4198,7 @@ function updateCompare(){
  if(el.added)c.innerHTML='➕ <strong>'+symbolOnly(fmtIn(elW(el)))+' × '+symbolOnly(fmtIn(elH(el)))+'</strong>'+(el.type==='stairs'?(' · 🪜 '+elSteps(el)):'');
  else if(el.userW>0||el.userH>0||el.userSteps>0)
   c.innerHTML='🔍 '+symbolOnly(fmtIn(el.autoW))+' × '+symbolOnly(fmtIn(el.autoH))+' → ✏️ <strong>'+symbolOnly(fmtIn(elW(el)))+' × '+symbolOnly(fmtIn(elH(el)))+'</strong>';
- else c.innerHTML='🔍 <strong>'+symbolOnly(fmtIn(el.autoW))+' × '+symbolOnly(fmtIn(el.autoH))+'</strong> ('+el.conf+'%)';
+ else c.innerHTML='🔍 <strong>'+symbolOnly(fmtIn(el.autoW))+' × '+symbolOnly(fmtIn(el.autoH))+'</strong> ('+el.conf+'%)'+(el.measureRefs?(' '+el.measureRefs+' '+el.measureConf+'% ±'+el.measureRange+'%'):'');
 }
 /* drag / resize / add boxes on the measure photo */
 function canvasPoint(e){
@@ -3763,7 +4317,7 @@ function editPointerUp(e){
 (function wireEditPanel(){
  var eb=$('editBoxesBtn');
  if(eb)eb.addEventListener('click',function(){
-  S.editMode=!S.editMode;S.addType=null;syncEditTouchAction();renderEditPanel();drawMeasure();
+  S.editMode=!S.editMode;S.addType=null;if(S.editMode)S.drawMode=false;syncDrawUI();renderEditPanel();drawMeasure();
   editMsg(S.editMode?(S.multiSelect?'Box editing is ON, choosing more than one: tap any object to add/remove it, drag the editing object to move it, drag a corner dot (magnifier shows) to resize it.':('Box editing is ON for '+(S.editType?TYPE_NAMES[S.editType]:'the category you pick')+' only. Tap one box to select it — only that one highlights — drag to move, drag a corner dot to resize.')):('Box editing is off. Tapping the photo goes back to tape-measure points.'));
   if(S.editMode)$('measureCanvas').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
  });
@@ -3845,7 +4399,7 @@ document.querySelectorAll('.dimchip,.fitlabel').forEach(function(chip){
 });
 
 /* ---------- init ---------- */
-renderCatalog();renderDesignResult();renderEditPanel();drawMeasure();renderOverlay();renderQuote();renderParamControls(false);
+declutterScanner();renderCatalog();renderDesignResult();renderEditPanel();drawMeasure();renderOverlay();renderQuote();renderParamControls(false);
 /* ?design=spiral|straight-stairs|porch-railing|steel-frame|custom-fabrication
    (from the Our Work gallery "Recreate This Design" buttons) preselects the
    design and jumps straight to the Design step. */
