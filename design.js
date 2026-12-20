@@ -916,6 +916,18 @@ function syncEditTouchAction(){
  c.classList.toggle('editing',!!(S.editMode||S.addType));
  c.classList.toggle('drawing',!!S.drawMode&&!S.editMode&&!S.addType);
 }
+
+function eraseSelection(){
+ S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];
+ S.sceneQuad=null;S.sceneSel=null;S.editType=null;S.sceneAssumption='';S.measureNote='';
+ S.activeParam=null;S.dimHits=[];S.fitQuad=null;S.fitManual=false;S.fitDirty=true;S.freehand=null;
+ if(S.scene&&S.scene.elements)S.scene.elements=S.scene.elements.filter(function(e){return !e.freehand});
+ renderOcrChips();renderSceneChips();if(typeof renderEditPanel==='function')renderEditPanel();
+ drawMeasure();buildModel();renderOverlay();
+ var m=$('editMsg');if(m)m.textContent='Erased. Draw or tap one object.';
+ var sm=$('scanMsg');if(sm)sm.textContent='Erased.';
+}
+['eraseBtn1','eraseBtn2'].forEach(function(id){var b=$(id);if(b)b.addEventListener('click',eraseSelection)});
 $('undoBtn').addEventListener('click',function(){
  var m=S.tapOrder.pop();if(m)S.pts[m].pop();S.fitManual=false;drawMeasure();buildModel();renderOverlay();
 });
