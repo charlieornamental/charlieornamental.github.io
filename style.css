@@ -609,3 +609,13 @@ a{color:var(--logo-red)}
 footer{background:var(--navy)!important;color:#fff!important;border-top:4px solid var(--logo-red)}
 footer a,footer p,footer strong{color:#fff!important}
 section,.card,.panel{background:rgba(255,255,255,.82)}
+
+/* Elegant finish + new font (Jawanza) */
+body{font-family:'Montserrat',Arial,Helvetica,sans-serif;letter-spacing:.01em}
+h1,h2,h3,.brand{font-family:'Playfair Display',Georgia,serif;letter-spacing:.01em}
+h1{font-weight:800}h2{font-weight:700}
+section,.card,.panel{border-radius:20px;box-shadow:0 18px 45px rgba(27,31,75,.10);border:1px solid rgba(27,31,75,.10)}
+.btn,.bigbtn,button{border-radius:999px!important;letter-spacing:.04em;text-transform:uppercase;font-size:.86em}
+img{border-radius:14px}
+header{backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(27,31,75,.10)}
+footer{letter-spacing:.02em}
