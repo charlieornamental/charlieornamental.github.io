@@ -17,21 +17,21 @@ if(menuBtn&&nav){
   menuBtn.addEventListener("click",()=>{
     const open=nav.classList.toggle("open");
     menuBtn.setAttribute("aria-expanded",open);
-    menuBtn.innerHTML=open?'<span aria-hidden="true">✕</span> Close':'<span aria-hidden="true">☰</span> Menu';
+    menuBtn.innerHTML=open?'<span class="sym" aria-hidden="true">✕</span><span class="symlab">Close</span>':'<span class="sym" aria-hidden="true">☰</span><span class="symlab">Menu</span>';
     menuBtn.setAttribute("aria-label",open?"Close menu":"Open menu");
   });
   $$("a",nav).forEach(a=>a.addEventListener("click",()=>{
-    nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.setAttribute("aria-label","Open menu");menuBtn.innerHTML='<span aria-hidden="true">☰</span> Menu';
+    nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.setAttribute("aria-label","Open menu");menuBtn.innerHTML='<span class="sym" aria-hidden="true">☰</span><span class="symlab">Menu</span>';
   }));
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape"&&nav.classList.contains("open")){
       nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");
       menuBtn.setAttribute("aria-label","Open menu");
-      menuBtn.innerHTML='<span aria-hidden="true">☰</span> Menu';menuBtn.focus();
+      menuBtn.innerHTML='<span class="sym" aria-hidden="true">☰</span><span class="symlab">Menu</span>';menuBtn.focus();
     }});
   document.addEventListener("click",e=>{
     if(nav.classList.contains("open")&&!e.target.closest("header")){
-      nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.setAttribute("aria-label","Open menu");menuBtn.innerHTML='<span aria-hidden="true">☰</span> Menu';
+      nav.classList.remove("open");menuBtn.setAttribute("aria-expanded","false");menuBtn.setAttribute("aria-label","Open menu");menuBtn.innerHTML='<span class="sym" aria-hidden="true">☰</span><span class="symlab">Menu</span>';
     }});
 }
 
@@ -62,7 +62,7 @@ async function copyText(text,label){
   }
 }
 $$("[data-copy]").forEach(b=>b.addEventListener("click",()=>copyText(b.dataset.copy,b.dataset.copyLabel)));
-$$("[data-copy-link]").forEach(b=>b.addEventListener("click",()=>copyText(location.href.split("#")[0],"Link copied")));
+$$("[data-copy-link]").forEach(b=>b.addEventListener("click",()=>copyText(location.href.split("#")[0],"🔗 ✔️")));
 $$("[data-share]").forEach(b=>b.addEventListener("click",async()=>{
   const data={title:"Charlie Ornamental LLC",text:"Charlie Ornamental LLC — Welding & Ornamental Iron, Upper Marlboro, MD. Call (240) 690-5523.",url:location.href.split("#")[0]};
   if(navigator.share){try{await navigator.share(data);}catch(e){/* user cancelled */}}
@@ -75,7 +75,7 @@ $$("form[data-mailto]").forEach(f=>f.addEventListener("submit",e=>{
   const lines=[];new FormData(f).forEach((v,k)=>lines.push(k+": "+v));
   location.href="mailto:charles.ornamental@yahoo.com?subject="+encodeURIComponent(f.dataset.mailto)+
     "&body="+encodeURIComponent(lines.join("\n"));
-  toast("Your email app will open — just hit send. Thanks!");
+  toast("✉️ →");
   setTimeout(()=>f.reset(),600);
 }));
 
@@ -157,7 +157,7 @@ if(estService){
         if(map[e.service])sel.value=map[e.service];
       }
       document.getElementById("quote").scrollIntoView({behavior:"smooth"});
-      toast("Estimate added to the quote form");
+      toast("📝 ✔️");
     }else{
       location.href="index.html#quote";
     }
@@ -188,7 +188,7 @@ if(reviewList){
       ?b.dataset.date.localeCompare(a.dataset.date)
       :a.dataset.date.localeCompare(b.dataset.date));
     sorted.forEach(c=>reviewList.appendChild(c));
-    count.textContent="Showing "+shown+" of "+cards.length+" reviews";
+    count.textContent="⭐ "+shown+" / "+cards.length;
     none.hidden=shown>0;
   }
   [search,filter,sort].forEach(el=>el.addEventListener("input",applyReviews));
@@ -205,7 +205,7 @@ if(jobFilter){
       const ok=jobFilter.value==="all"||c.dataset.location===jobFilter.value;
       c.style.display=ok?"":"none";if(ok)shown++;
     });
-    jobCount.textContent="Showing "+shown+" of "+jobCards.length+" jobs";
+    jobCount.textContent="💼 "+shown+" / "+jobCards.length;
   });
 }
 $$("[data-apply]").forEach(a=>a.addEventListener("click",()=>{
@@ -218,7 +218,7 @@ function downloadCSV(filename,rows){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
   a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-  toast("CSV downloaded");
+  toast("⬇️ CSV");
 }
 const store={
   get(k,d){try{return JSON.parse(localStorage.getItem(k))||d;}catch(e){return d;}},
@@ -233,7 +233,7 @@ if(staffTable){
     tbody.innerHTML="";
     staff.forEach((s,i)=>{
       const tr=document.createElement("tr");
-      tr.innerHTML="<td></td><td></td><td></td><td><button class='row-del' aria-label='Remove this row'>Remove</button></td>";
+      tr.innerHTML="<td></td><td></td><td></td><td><button class='row-del' aria-label='Remove this row'>🗑️</button></td>";
       tr.children[0].textContent=s.name;tr.children[1].textContent=s.role||"—";
       tr.children[2].textContent=s.rate?money(parseFloat(s.rate))+"/hr":"—";
       $(".row-del",tr).addEventListener("click",()=>{staff.splice(i,1);store.set("co_staff",staff);renderStaff();});
@@ -263,7 +263,7 @@ if(timeTable){
     var dayNames=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
     tr.innerHTML="<td><input type='text' placeholder='Name' aria-label='Employee name'></td>"+
       data.days.map(function(d,i){return "<td><input type='number' min='0' step='0.25' aria-label='"+dayNames[i]+" hours'></td>"}).join("")+
-      "<td class='t-total'>0</td><td class='t-ot'>0</td><td><button class='row-del' aria-label='Remove this timecard row'>Remove</button></td>";
+      "<td class='t-total'>0</td><td class='t-ot'>0</td><td><button class='row-del' aria-label='Remove this timecard row'>🗑️</button></td>";
     const inputs=$$("input",tr);
     inputs[0].value=data.name;
     data.days.forEach((d,i)=>inputs[i+1].value=d);
@@ -313,7 +313,7 @@ if(payTable){
       "<td><input type='number' min='0' step='0.25' aria-label='Week 1 hours'></td>"+
       "<td><input type='number' min='0' step='0.25' aria-label='Week 2 hours'></td>"+
       "<td class='p-reg'>0</td><td class='p-ot'>0</td><td class='p-gross'><strong>$0.00</strong></td>"+
-      "<td><button class='row-del' aria-label='Remove this payroll row'>Remove</button></td>";
+      "<td><button class='row-del' aria-label='Remove this payroll row'>🗑️</button></td>";
     const inputs=$$("input",tr);
     inputs[0].value=data.name;inputs[1].value=data.rate;inputs[2].value=data.w1;inputs[3].value=data.w2;
     function calc(){

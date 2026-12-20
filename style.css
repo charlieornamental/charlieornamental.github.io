@@ -475,3 +475,33 @@ nav a.active{background:linear-gradient(180deg,rgba(240,82,74,.94),rgba(207,36,3
 [hidden]{display:none!important}
 @media(min-width:900px){#services .grid{grid-template-columns:repeat(3,1fr)}}
 .bio-photos figure:first-child img{object-position:center 18%}
+
+/* v67 symbol buttons: big symbol, tiny label, minimal words */
+.symbtn{display:inline-flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;text-align:center;min-height:52px;padding:7px 12px!important}
+.sym{font-size:1.55rem;line-height:1.1}
+.symlab{font-size:.68rem;font-weight:800;letter-spacing:.02em}
+nav a.symbtn,.footnav a.symbtn,.footcopy.symbtn{min-height:48px;padding:5px 9px!important}
+nav a .sym,.footnav a .sym{font-size:1.25rem}
+#menuBtn.symbtn{min-height:48px}
+.tiny-note{font-size:.72rem;opacity:.75;text-align:center;margin:6px 0}
+.bio-line{text-align:center;font-weight:800}
+.faq-a p{margin:0;padding:10px 14px;font-weight:700}
+.filterchip.symbtn{min-height:52px}
+.workcard .btn.symbtn{align-self:flex-start}
+form button[type=submit].symbtn,button.symbtn{cursor:pointer}
+.iconimg{width:44px;height:44px;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(10,31,61,.25);display:block}
+.iconimg-sm{width:30px;height:30px;border-radius:9px;display:inline-block;vertical-align:middle}
+.filterchip .iconimg{width:40px;height:40px}
+h3 .iconimg-sm{margin-right:4px}
+
+/* Compact top bar (Jawanza: way smaller) */
+header{padding:4px 10px!important;min-height:44px!important;gap:8px!important}
+header img{width:30px!important;height:30px!important;border-width:1px!important}
+.brandwrap{gap:7px!important;min-height:36px!important;padding:2px!important}
+.brand{font-size:.82rem!important;line-height:1.05!important}
+.brand small{font-size:.62rem!important}
+#menuBtn{min-width:0!important;min-height:38px!important;height:38px!important;padding:0 12px!important;font-size:.9rem!important;border-radius:10px!important}
+header nav{gap:2px!important}
+header nav a{padding:5px 8px!important;font-size:.8rem!important;min-height:34px!important}
+.breadcrumb{padding:4px 12px!important;font-size:.75rem!important}
+@media(max-width:760px){header img{width:28px!important;height:28px!important}.brand{font-size:.78rem!important}.brand small{display:none!important}}

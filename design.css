@@ -451,3 +451,30 @@ input[type=range]{accent-color:#ea580c}
 
 /* QA fix v66: hidden scanner/canvas/buttons stay hidden until started */
 [hidden]{display:none!important}
+
+/* v67 symbol studio */
+.symbtn{display:inline-flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;text-align:center;min-height:52px;padding:7px 12px!important}
+.sym{font-size:1.55rem;line-height:1.1}
+.symlab{font-size:.68rem;font-weight:800}
+.stepbtn.symbtn,.modebtn.symbtn{min-height:54px}
+.edittypebtn .sym{font-size:1.9rem}
+.edittypebtn{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:72px}
+.edittypebtn small{font-size:.72rem;font-weight:800}
+.scenechip .sym,.edititem .sym{font-size:1.3rem}
+.paramchip .sym{font-size:1.15rem}
+.tiny-note{font-size:.72rem;opacity:.75;text-align:center;margin:6px 0}
+.designcard h3{font-size:.95rem}
+.iconimg{width:48px;height:48px;object-fit:cover;border-radius:13px;border:2px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(10,31,61,.25);display:block}
+.iconimg-sm{width:30px;height:30px;border-radius:9px;display:inline-block;vertical-align:middle}
+.edittypebtn .iconimg{width:56px;height:56px}
+.typebtn .iconimg-sm,.scenechip .iconimg-sm,.edititem .iconimg-sm{margin-right:5px}
+
+/* v67 scanner first: viewport at top, buttons above + underneath */
+.studio{display:flex;flex-direction:column;padding-top:4px}
+.studio-title{font-size:1.1rem;margin:2px 0;text-align:center}
+.step-progress{order:1;margin:2px 0;font-size:.75rem;text-align:center}
+.steps{order:2;position:sticky;top:58px;z-index:40;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:16px;padding:5px;box-shadow:0 8px 24px rgba(10,31,61,.16)}
+.panel{order:3}
+.wizard-nav{order:4}
+#panel1 .btnrow:first-of-type{margin:4px 0}
+.scanwrap,.stage{margin-top:4px}
