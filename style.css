@@ -641,3 +641,70 @@ header{min-height:44px!important;padding-top:3px!important;padding-bottom:3px!im
 header .brand,header .brand small{color:#1b1f4b!important}
 header nav a:not(.active){color:#1b1f4b!important}
 header nav a.active{color:#fff!important}
+
+/* v88: modern top bar + fixed navigation (site-wide), homepage actions at bottom */
+:root{--header-h:60px}
+html{scroll-padding-top:70px;scroll-behavior:auto}
+body{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+header#top{position:sticky;top:0;z-index:200;display:flex;align-items:center;gap:14px;
+ min-height:60px!important;padding:7px clamp(12px,2.5vw,26px)!important;
+ background:rgba(255,255,255,.97)!important;border-bottom:1px solid rgba(27,31,75,.12)!important;
+ box-shadow:0 6px 24px rgba(27,31,75,.10);backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3)}
+header#top::after{content:"";position:absolute;left:0;right:0;bottom:0;top:auto;height:3px;
+ background:linear-gradient(90deg,#1b1f4b 0 55%,#ed1c24 55% 100%);animation:none!important;opacity:1!important;filter:none!important}
+header#top .brandwrap{display:flex;align-items:center;gap:11px;min-width:0;min-height:46px!important;padding:2px!important;text-decoration:none;flex:none}
+header#top .brandwrap img{width:44px!important;height:44px!important;object-fit:contain;background:#fff;
+ border:2px solid rgba(27,31,75,.16)!important;border-radius:50%;padding:2px;box-shadow:0 4px 14px rgba(27,31,75,.16);flex:none}
+header#top .brand{font-family:'Playfair Display',Georgia,serif;font-size:1.04rem!important;font-weight:800;
+ line-height:1.08!important;color:#1b1f4b!important;white-space:nowrap}
+header#top .brand small{display:block;font-family:'Montserrat',Arial,sans-serif;font-size:.62rem!important;font-weight:700;
+ letter-spacing:.09em;text-transform:uppercase;color:#5a5f8a!important;margin-top:3px;white-space:nowrap}
+header#top #menuBtn{margin-left:auto;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;
+ min-width:96px;min-height:46px!important;height:46px!important;padding:9px 16px!important;border:0;border-radius:999px!important;
+ background:linear-gradient(180deg,#2a2f66,#1b1f4b)!important;color:#fff!important;cursor:pointer;
+ box-shadow:0 6px 18px rgba(27,31,75,.25);flex:none}
+header#top #menuBtn .sym{font-size:1.05rem;line-height:1}
+header#top #menuBtn .symlab{display:block;font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+header#top #menuBtn[aria-expanded="true"]{background:linear-gradient(180deg,#ff3b42,#d31019)!important}
+header#top nav#mainNav{position:absolute;top:calc(100% + 8px);left:12px;right:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;
+ max-height:0;padding:0 10px;margin:0;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px);
+ background:rgba(255,255,255,.99);border:1px solid rgba(27,31,75,.14);border-radius:18px;
+ box-shadow:0 24px 50px rgba(27,31,75,.20);transition:opacity .18s ease,transform .18s ease,visibility .18s}
+header#top nav#mainNav.open{max-height:min(72vh,540px);padding:10px;overflow-y:auto;opacity:1;visibility:visible;pointer-events:auto;transform:none;
+ -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+header#top nav#mainNav a.symbtn{display:flex!important;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;
+ min-height:50px;padding:10px 13px!important;border-radius:13px;text-decoration:none;text-align:left;
+ background:#f3f4fb;border:1px solid rgba(27,31,75,.12);color:#1b1f4b!important;box-shadow:none;white-space:nowrap}
+header#top nav#mainNav a .sym{font-size:1.18rem;line-height:1;flex:none}
+header#top nav#mainNav a .symlab{display:block;font-family:'Montserrat',Arial,sans-serif;font-size:.84rem;font-weight:800;letter-spacing:.01em}
+header#top nav#mainNav a:hover{background:#fff;border-color:rgba(237,28,36,.55);color:#1b1f4b!important;transform:none}
+header#top nav#mainNav a.active{background:linear-gradient(180deg,#ff3b42,#d31019);border-color:#a50d15;color:#fff!important;
+ box-shadow:0 7px 18px rgba(211,16,25,.28)}
+header#top nav#mainNav a.active .symlab{color:#fff}
+header#top a:focus-visible,header#top button:focus-visible{outline:3px solid rgba(237,28,36,.55);outline-offset:2px}
+@media(max-width:560px){
+ header#top{gap:8px;padding-left:10px!important;padding-right:10px!important}
+ header#top .brandwrap img{width:40px!important;height:40px!important}
+ header#top .brand{font-size:.94rem!important}
+ header#top .brand small{display:none!important}
+ header#top #menuBtn{min-width:88px;padding:8px 13px!important}
+ header#top nav#mainNav{left:8px;right:8px}
+}
+@media(min-width:1280px){
+ header#top #menuBtn{display:none}
+ header#top nav#mainNav{position:static;display:flex;flex-direction:row;flex-wrap:nowrap;gap:4px;margin-left:auto;padding:0;
+  max-height:none;overflow:visible;opacity:1;visibility:visible;pointer-events:auto;transform:none;
+  background:none;border:0;border-radius:0;box-shadow:none}
+ header#top nav#mainNav a.symbtn{min-height:44px;padding:8px 10px!important;gap:6px;border-radius:999px;background:transparent;border-color:transparent}
+ header#top nav#mainNav a .sym{font-size:1rem}
+ header#top nav#mainNav a .symlab{font-size:.78rem}
+ header#top nav#mainNav a:hover{background:#f3f4fb;border-color:rgba(27,31,75,.14)}
+}
+@media(max-width:860px){
+ header#top{backdrop-filter:none;-webkit-backdrop-filter:none;background:#fff!important}
+}
+/* Homepage: words/photos first, icon/action buttons in bottom Quick Actions */
+.home-actions{text-align:center}
+.home-actions .btns{display:flex;flex-wrap:wrap;justify-content:center;overflow-x:visible;gap:10px;padding:8px 4px}
+.home-actions .btn,.home-actions .big-action{min-height:56px;align-items:center;justify-content:center}
+.home-actions .symlab{display:block}
