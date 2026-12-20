@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Design Studio — Scan, Measure &amp; 3D Design | Charlie Ornamental LLC</title><meta property="og:type" content="website"><meta property="og:site_name" content="Charlie Ornamental LLC"><meta property="og:title" content="Design Studio — Scan, Measure & Design in 3D | Charlie Ornamental LLC"><meta property="og:description" content="Custom railings, fences, gates, security doors, window guards, spiral and metal stairs, structural steel and welding repair — fabricated and installed in Upper Marlboro, MD since 2005. Call (240) 690-5523."><meta property="og:url" content="https://charlieornamental.github.io/design.html"><meta property="og:image" content="https://charlieornamental.github.io/images/og-logo.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Charlie Ornamental LLC logo"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Design Studio — Scan, Measure & Design in 3D | Charlie Ornamental LLC"><meta name="twitter:description" content="Custom railings, fences, gates, security doors, window guards, spiral and metal stairs, structural steel and welding repair — fabricated and installed in Upper Marlboro, MD since 2005. Call (240) 690-5523."><meta name="twitter:image" content="https://charlieornamental.github.io/images/og-logo.png">
 <meta name="description" content="Scan your house or project area, measure it with your tape measure in the photo, pick a Charlie Ornamental design, and see it in 3D and on your photo. Call (240) 690-5523.">
-<link rel="icon" href="images/logo.png"><link rel="stylesheet" href="style.css?v=60"><link rel="stylesheet" href="design.css?v=63"></head><body>
+<link rel="icon" href="images/logo.png"><link rel="stylesheet" href="style.css?v=64"><link rel="stylesheet" href="design.css?v=64"></head><body>
 <a class="skip-link" href="#main">Skip to main content</a>
 <header id="top"><a class="brandwrap" href="index.html"><img src="images/logo.png" alt="Charlie Ornamental LLC logo"><span class="brand">Charlie Ornamental LLC<small>Welding &amp; Ornamental Iron · Upper Marlboro, MD</small></span></a>
 <button id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><span aria-hidden="true">☰</span> Menu</button>
@@ -57,7 +57,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <p>First, tap <strong>two points on your tape measure</strong> in the photo and tell us the real distance between them. Then tap the ends of the <strong>width</strong> and <strong>height</strong> of your area. The software does the math from your tape.</p>
 <div class="aitools">
 <h3>Analyze my photo</h3>
-<p class="muted">Scan the area and the software looks for <strong>stairs, doors, rails, fences, window guards, gates, spiral stairs, structural support beams and garage doors</strong> (plus windows, wall and floor). Then you pick a category and one object at a time — only that object highlights, exactly on its edges. Analysis runs on your phone; your photo is never uploaded.</p>
+<p class="muted">Scan the area and the software looks for <strong>open doors, open windows and empty spaces that need filling first</strong>, then stairs, doors, rails, fences, window guards, gates, spiral stairs, structural support beams and garage doors. <strong>Touch an open space</strong> and just its measurement lines highlight, with small labels — tap a line to edit that one number. Rails and stairs are only used if you pick them. Analysis runs on your phone; your photo is never uploaded.</p>
 <div class="btnrow">
 <button class="bigbtn" id="analyzeBtn" type="button">Analyze Photo</button>
 </div>
@@ -87,13 +87,13 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <canvas class="stage" id="measureCanvas"></canvas>
 <div class="aitools editpanel" id="editPanel">
 <h3>Check What We Found — Edit It Yourself</h3>
-<p class="muted"><strong>Start with one object at a time.</strong> Pick a category, then one object — only that object highlights, snapped to its real edges, everything else dims. Fix its measurements before you pick a design. Want more? Tap <strong>Select More Than One</strong>. Your typed measurements win over our estimate, and the site visit confirms the final size.</p>
+<p class="muted"><strong>Start with one object at a time.</strong> Touch an open space on the photo — just its lines highlight, snapped to its real edges, measurements small along the lines. Tap a measurement line or one parameter chip to edit just that one. Want more objects? Tap <strong>Select More Than One</strong>. Your typed measurements win over our estimate, and the site visit confirms the final size.</p>
 <div class="btnrow"><button class="bigbtn alt" id="multiToggleBtn" type="button" aria-pressed="false">Select More Than One</button></div>
 <p class="editstep"><strong>1 · Pick a category</strong></p>
 <div class="edittypegrid" id="editTypeSelector" role="group" aria-label="Pick one type of object to edit"></div>
 <label class="toggle showothers"><input type="checkbox" id="showOtherTypes" checked> Show other kinds faintly on the photo (for context — they can't be selected)</label>
 <p class="editstatus" id="editSelectionStatus" role="status" aria-live="polite">Pick a type above first.</p>
-<p class="muted" id="editMsg" role="status" aria-live="polite">Scan a photo and the stairs, doors, rails, fences, window guards, gates, spiral stairs, beams and garage doors we find will be listed here for you to check.</p>
+<p class="muted" id="editMsg" role="status" aria-live="polite">Scan a photo and the open spaces, doors, windows, gates, fences, guards, beams and garage doors we find will be listed here. Touch an open space to highlight just its lines.</p>
 <p class="editstep"><strong>2 · Pick one object</strong> <span class="muted">(or tap more, if choosing more than one)</span></p>
 <div id="selectedSummary" aria-label="Selected objects"></div>
 <div class="editlist" id="editList" aria-label="Objects of the chosen type"></div>
@@ -138,7 +138,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <p class="muted">Tell us what it is for and the look you like. The software generates complete design options at your measurements — design, finish, spacing and demo price. Tap one to see it in 3D on your photo. Generated on your phone from our real design catalog.</p>
 <div class="fields">
 <label>What is it for?
-<select id="genUse"><option value="porch">Porch / deck railing</option><option value="stairs">Stairs</option><option value="fence">Fence line / yard</option><option value="gate">Gate opening</option><option value="driveway">Driveway</option><option value="window">Window</option><option value="door">Door</option><option value="spiral">Spiral staircase</option><option value="structural">Structural steel / beams</option><option value="custom">Custom fabrication / welding</option><option value="garage">Garage door</option></select></label>
+<select id="genUse"><option value="open" selected>Open space — fill with door/window</option><option value="porch">Porch / deck railing</option><option value="stairs">Stairs</option><option value="fence">Fence line / yard</option><option value="gate">Gate opening</option><option value="driveway">Driveway</option><option value="window">Window</option><option value="door">Door</option><option value="spiral">Spiral staircase</option><option value="structural">Structural steel / beams</option><option value="custom">Custom fabrication / welding</option><option value="garage">Garage door</option></select></label>
 <label>Style you like
 <select id="genStyle"><option value="classic">Classic</option><option value="modern">Modern / clean lines</option><option value="ornamental">Ornamental / decorative</option><option value="security">Security / strong</option></select></label>
 </div>
@@ -146,6 +146,7 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <p class="muted" id="genMsg" role="status" aria-live="polite"></p>
 <div class="designs genresults" id="genResults"></div>
 </div>
+<h3>Tap one parameter to change it</h3><div class="paramhost" id="paramHostDesign"></div>
 <h3>Or pick from the full catalog</h3>
 <div class="designs" id="designGrid"></div>
 <h3>Finish / Color</h3>
@@ -174,7 +175,8 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <h2>Step 4 — Your design in 3D</h2>
 <p class="muted">Drag to spin it. Pinch or scroll to zoom. It rebuilds live when you change the design, color, spacing, or measurements.</p>
 <canvas id="gl" aria-label="Interactive 3D model of your design"></canvas>
-<div class="dimbar"><span id="dimW">Width —</span><span id="dimH">Height —</span><span id="dimA">Angle —</span><span id="dimDesign">Design —</span></div>
+<div class="dimbar"><button type="button" class="dimchip" data-param="width" id="dimW">Width —</button><button type="button" class="dimchip" data-param="height" id="dimH">Height —</button><button type="button" class="dimchip" data-param="area" id="dimArea">Sq ft —</button><button type="button" class="dimchip" data-param="angle" id="dimA">Angle —</button><span id="dimDesign">Design —</span></div>
+<div class="paramhost" id="paramHostQuote"></div>
 <label class="toggle"><input type="checkbox" id="autoRotate"> Auto-rotate</label>
 <label class="toggle"><input type="checkbox" id="realisticToggle" checked> Realistic preview (photo-matched light, metal sheen, soft shadow)</label>
 <p class="muted">Realistic preview — final look confirmed with samples/site visit. Uncheck for a flat preview.</p>
@@ -191,9 +193,9 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <img class="base" id="overlayBase" alt="Your scanned photo">
 <div id="overlay" aria-label="Design fitted to your photo. Drag to move it."></div>
 <svg id="fitGuides" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon id="fitGuidePoly" points="15,35 85,35 85,80 15,80"/></svg>
-<div class="fitlabel" id="fitLabelW">Width —</div>
-<div class="fitlabel side" id="fitLabelH">Height —</div>
-<div class="fitlabel angle" id="fitLabelA">Angle —</div>
+<button type="button" class="fitlabel" data-param="width" id="fitLabelW">Width —</button>
+<button type="button" class="fitlabel side" data-param="height" id="fitLabelH">Height —</button>
+<button type="button" class="fitlabel angle" data-param="angle" id="fitLabelA">Angle —</button>
 <button class="fitpin" data-corner="0" type="button" aria-label="Adjust top left corner"></button>
 <button class="fitpin" data-corner="1" type="button" aria-label="Adjust top right corner"></button>
 <button class="fitpin" data-corner="2" type="button" aria-label="Adjust bottom right corner"></button>
@@ -237,6 +239,6 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <p style="margin-top:10px">Fabricate, Weld and Install · <a href="https://www.angi.com/companylist/us/md/upper-marlboro/charlie-ornamental-llc-reviews-7748286.htm">Read our reviews on Angi</a></p></footer>
 <button id="toTop" aria-label="Back to top" title="Back to top">↑<span class="sr-only">Back to top</span></button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="script.js?v=60"></script>
-<script src="design.js?v=63"></script>
+<script src="script.js?v=64"></script>
+<script src="design.js?v=64"></script>
 </body></html>

@@ -34,12 +34,12 @@ var FINISHES=[
 var S={
  img:null,imgURL:null,stream:null,
  mode:'cal',pts:{cal:[],width:[],height:[],diag:[]},tapOrder:[],
- design:DESIGNS[0],finish:FINISHES[0],spacing:4,topRail:'flat',
+ design:DESIGNS[8],finish:FINISHES[0],spacing:4,topRail:'flat', /* security door: fill-first default, no assumed rails/stairs */
  widthIn:120,heightIn:42,diagIn:0,measured:false,
  spiralDia:60,spiralHeight:108,spiralRot:270,
  ocr:[],ocrSel:[],autoBox:null,scene:null,sceneSel:null,sceneQuad:null,sceneAssumption:'',
  fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100,
- editMode:false,addType:null,editType:null,showOtherTypes:true,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:'',multiSelect:false,multiSel:[],nudgeCorner:0,realistic:true,lightCache:null
+ editMode:false,addType:null,editType:null,showOtherTypes:true,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:'',multiSelect:false,multiSel:[],nudgeCorner:0,realistic:true,lightCache:null,activeParam:null,dimHits:[]
 };
 function designById(id){for(var i=0;i<DESIGNS.length;i++)if(DESIGNS[i].id===id)return DESIGNS[i];return DESIGNS[0]}
 function fmtIn(inches){
@@ -71,7 +71,9 @@ function selectedObjectsSummary(){
  idx.forEach(function(i,k){var el=S.scene.elements[i];if(!el)return;
   var d=designForElement(el),est=estimateForElement(el);
   if(d.unit==='custom')custom=true;else total+=est;
-  lines.push((k+1)+'. '+el.label+' — '+d.name+' — '+fmtIn(elW(el))+' wide x '+fmtIn(elH(el))+' high'+
+  var fillLine=(el.type==='open-space'||el.type==='opening'||el.openState)?
+   ('Fill open space with '+((el.fillChoice||el.fillRecommended)==='window'?'window':'door')+' — opening size '):'';
+  lines.push((k+1)+'. '+el.label+' — '+fillLine+d.name+' — '+fmtIn(elW(el))+' wide x '+fmtIn(elH(el))+' high'+
    (el.type==='stairs'?(', '+elSteps(el)+' steps'):'')+' — '+(d.unit==='custom'?'custom quote':money(est)+' demo estimate'));
  });
  if(idx.length>1)lines.push('Total demo estimate for priced items: '+money(total)+(custom?' (plus custom-quote items)':'')+' — non-binding, final quote after site visit.');
@@ -81,6 +83,8 @@ function summaryText(){
  return S.design.name+' · '+S.finish.name+' · '+S.spacing+' in spacing · top rail: '+S.topRail+
   '\nWidth: '+fmtIn(S.widthIn)+' · Height: '+fmtIn(S.heightIn)+(S.diagIn?(' · Diagonal: '+fmtIn(S.diagIn)):'')+
   '\nPlacement angle: about '+Math.round(placementAngleDeg())+' degrees (auto-fitted to photo)'+
+  ((function(){var el=selectedEl();return isFillable(el)?
+    ('\nFill open space with '+(fillChoiceOf(el)==='window'?'window':'door')+', opening size '+fmtIn(elW(el))+' x '+fmtIn(elH(el))+' ('+(elW(el)*elH(el)/144).toFixed(1)+' sq ft)') :''})())+
   (S.sceneAssumption?('\n'+S.sceneAssumption):'')+
   (S.measureNote?('\nYour edited measurements: '+S.measureNote):'')+
   (S.design.kind==='spiral'?('\nSpiral options: '+S.spiralDia+' in diameter · '+fmtIn(S.spiralHeight)+' floor-to-floor · '+S.spiralRot+' degree turn'):'')+
@@ -126,7 +130,7 @@ function setPhoto(img,url){
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  $('scanMsg').textContent='Got it. Now tap Next: Measure — you will tap two points on your tape measure.';
  S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.ocr=[];S.ocrSel=[];S.autoBox=null;
- S.scene=null;S.sceneSel=null;S.editType=null;S.sceneQuad=null;S.sceneAssumption='';S.sceneOrig=null;S.sceneUndo=[];S.editMode=false;S.addType=null;S.measureNote='';S.multiSelect=false;S.multiSel=[];
+ S.scene=null;S.sceneSel=null;S.editType=null;S.sceneQuad=null;S.sceneAssumption='';S.sceneOrig=null;S.sceneUndo=[];S.editMode=false;S.addType=null;S.measureNote='';S.multiSelect=false;S.multiSel=[];S.activeParam=null;S.dimHits=[];
  S.fitQuad=null;S.fitManual=false;S.fitDirty=true;
  var ocrR=$('ocrResults');if(ocrR)ocrR.innerHTML='';var aiM=$('aiMsg');if(aiM)aiM.textContent='';
  var sc=$('sceneChips');if(sc)sc.innerHTML='';var sm=$('sceneMsg');if(sm)sm.textContent='';if(typeof renderEditPanel==='function')renderEditPanel();
@@ -266,7 +270,14 @@ function drawMeasure(){
 }
 $('measureCanvas').addEventListener('pointerdown',function(e){
  if(!S.img){$('tapHint').textContent='Scan or upload a photo in Step 1 first.';return}
- if((S.editMode||S.addType)&&editPointerDown(e)){e.preventDefault();return}
+ if(editPointerDown(e)){e.preventDefault();return}
+ if(S.editMode&&!S.addType){
+   /* tap elsewhere: dismiss the highlighted lines / parameter editor */
+   S.activeParam=null;S.sceneSel=null;S.multiSel=[];
+   renderSceneChips();renderEditPanel();drawMeasure();renderParamControls(false);
+   editMsg('Selection cleared. Touch an open space or object to highlight just its lines again.');
+   e.preventDefault();return;
+ }
  var r=e.target.getBoundingClientRect();
  var p={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
  if(S.pts[S.mode].length>=2){S.pts[S.mode]=[];S.tapOrder=S.tapOrder.filter(function(m){return m!==S.mode})}
@@ -286,7 +297,7 @@ $('undoBtn').addEventListener('click',function(){
  var m=S.tapOrder.pop();if(m)S.pts[m].pop();S.fitManual=false;drawMeasure();buildModel();renderOverlay();
 });
 $('clearBtn').addEventListener('click',function(){
- S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];S.sceneQuad=null;S.sceneSel=null;S.editType=null;S.sceneAssumption='';S.measureNote='';S.multiSelect=false;S.multiSel=[];S.fitQuad=null;S.fitManual=false;S.fitDirty=true;renderOcrChips();renderSceneChips();drawMeasure();buildModel();renderOverlay();
+ S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];S.sceneQuad=null;S.sceneSel=null;S.editType=null;S.sceneAssumption='';S.measureNote='';S.multiSelect=false;S.multiSel=[];S.activeParam=null;S.dimHits=[];S.fitQuad=null;S.fitManual=false;S.fitDirty=true;renderOcrChips();renderSceneChips();drawMeasure();buildModel();renderOverlay();
 });
 ['calInches','manWFt','manWIn','manHFt','manHIn'].forEach(function(id){
  $(id).addEventListener('input',function(){if(id!=='calInches')S.fitManual=false;drawMeasure();buildModel();renderOverlay()});
@@ -498,15 +509,19 @@ function renderCatalog(){
  DESIGNS.forEach(function(d){
    var b=document.createElement('button');b.type='button';
    b.className='designcard'+(S.design.id===d.id?' sel':'')+(d.star?' starcard':'');
+   b.setAttribute('aria-pressed',S.design.id===d.id?'true':'false');
    b.innerHTML=cardThumb(d,S.finish.css,S.spacing,S.topRail)+'<h3>'+d.name+'</h3><p>'+d.blurb+'</p>';
-   b.addEventListener('click',function(){selectDesign(d)});
+   b.addEventListener('click',function(){paramPulse(b);selectDesign(d);renderParamControls(false)});
    g.appendChild(b);
  });
  var sw=$('swatches');sw.innerHTML='';
  FINISHES.forEach(function(f){
    var b=document.createElement('button');b.type='button';b.className='swatch'+(S.finish.name===f.name?' sel':'');
-   b.style.background=f.css;b.title=f.name;b.setAttribute('aria-label',f.name);
-   b.addEventListener('click',function(){S.finish=f;$('finishName').textContent=f.name;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote()});
+   b.innerHTML='<span class="swatchdot" style="background:'+f.css+'"></span>'+f.name;
+   b.title=f.name;b.setAttribute('aria-label','Finish: '+f.name);
+   b.setAttribute('aria-pressed',S.finish.name===f.name?'true':'false');
+   b.addEventListener('click',function(){paramPulse(b);S.finish=f;S.activeParam='finish';
+     $('finishName').textContent=f.name;renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote();renderParamControls(false)});
    sw.appendChild(b);
  });
 }
@@ -803,6 +818,8 @@ function positionFitChrome(wrapW,wrapH){
  document.querySelectorAll('.fitpin').forEach(function(pin){
    var p=q[+pin.dataset.corner];if(!p)return;
    pin.style.left=(p.x*100)+'%';pin.style.top=(p.y*100)+'%';
+   pin.classList.toggle('sel',+pin.dataset.corner===(S.nudgeCorner||0));
+   pin.textContent=String(+pin.dataset.corner+1);
  });
  function mid(a,b){return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
  var top=mid(q[0],q[1]),side=mid(q[1],q[2]);
@@ -865,6 +882,10 @@ $('resetFitBtn').addEventListener('click',function(){
 document.querySelectorAll('.fitpin').forEach(function(pin){
  var drag=null;
  pin.addEventListener('pointerdown',function(e){
+   S.nudgeCorner=+pin.dataset.corner;S.activeParam='corner';
+   document.querySelectorAll('.fitpin').forEach(function(pp){
+     pp.classList.toggle('sel',+pp.dataset.corner===S.nudgeCorner)});
+   paramPulse(pin);renderParamControls(false);
    drag={wrap:$('overlayWrap').getBoundingClientRect()};
    pin.setPointerCapture(e.pointerId);e.preventDefault();e.stopPropagation();
  });
@@ -899,7 +920,10 @@ function renderQuote(){
  el.innerHTML='<strong>Your design:</strong><br>'+summaryText().replace(/\n/g,'<br>');
  var dw=$('dimW'),dh=$('dimH'),dd=$('dimDesign');
  if(dw){dw.textContent='Width '+fmtIn(S.widthIn);dh.textContent='Height '+fmtIn(S.heightIn);dd.textContent=S.design.name+' · '+S.finish.name;
+   var dArea=$('dimArea');if(dArea)dArea.textContent=(S.widthIn*S.heightIn/144).toFixed(1)+' sq ft';
    var da=$('dimA');if(da)da.textContent=(S.design.kind==='stair'?'Stair angle ≈ ':'Angle ≈ ')+Math.round(placementAngleDeg())+'°'}
+ if(typeof renderParamControls==='function'&&!document.activeElement.classList.contains('paraminput'))
+   renderParamControls(true);
 }
 $('quoteForm').addEventListener('submit',function(e){
  e.preventDefault();
@@ -1614,16 +1638,17 @@ $('detectBtn').addEventListener('click',autoDetect);
 
 /* --- AI design generator: rule-based, on-device, from the real catalog --- */
 var GEN_USE={
+ open:['security-door','window-guard'],
  porch:['porch-railing','picket-rail','horiz-rail','scroll-rail','cable-rail','picket-fence'],
  stairs:['spiral','straight-stairs','stair-rail','porch-railing','picket-rail','horiz-rail','scroll-rail'],
- fence:['picket-fence','picket-rail','scroll-rail','horiz-rail'],
- gate:['walk-gate','scroll-rail','picket-rail','drive-gate'],
- driveway:['drive-gate','walk-gate','picket-fence','horiz-rail'],
- window:['window-guard','scroll-rail','picket-rail'],
- door:['security-door','scroll-rail','window-guard'],
+ fence:['picket-fence'],
+ gate:['walk-gate','drive-gate'],
+ driveway:['drive-gate','walk-gate','picket-fence'],
+ window:['window-guard'],
+ door:['security-door','window-guard'],
  spiral:['spiral','straight-stairs','stair-rail'],
  structural:['steel-frame','custom-fabrication'],
- custom:['custom-fabrication','steel-frame','spiral','straight-stairs'],
+ custom:['custom-fabrication','steel-frame'],
  garage:['garage-door','drive-gate','security-door']
 };
 var GEN_STYLE={
@@ -1640,7 +1665,7 @@ function variantEstimate(d){
 }
 $('genBtn').addEventListener('click',function(){
  var use=$('genUse').value,style=$('genStyle').value;
- var pool=(GEN_USE[use]||GEN_USE.porch).slice(),pref=GEN_STYLE[style]||GEN_STYLE.classic;
+ var pool=(GEN_USE[use]||GEN_USE.open).slice(),pref=GEN_STYLE[style]||GEN_STYLE.classic;
  pool.sort(function(a,b){
    var ia=pref.order.indexOf(a),ib=pref.order.indexOf(b);
    return (ia<0?99:ia)-(ib<0?99:ib);
@@ -1670,6 +1695,7 @@ $('genBtn').addEventListener('click',function(){
      if(d.kind==='frame')why='Structural steel frame and beams, engineered and welded on site.';
      if(d.kind==='custom')why='Custom fabrication and welding — built to your drawing or photo.';
      if(d.kind==='garage')why='Sectional steel garage door sized to your opening — custom quote after site visit.';
+     if(use==='open')why='Fills the open space you scanned — door or window sized to the opening.';
      if(use==='window')why='Sized to your window, fabricated to fit the opening.';
      if(use==='door')why='Full security door, fabricated and installed.';
      variants.push({design:d,finish:finishByName(combo.finish),spacing:combo.spacing,topRail:combo.topRail,why:why});
@@ -1868,6 +1894,138 @@ function sceneAnalyzePixels(data,W,H){
      vAvg:vPeaks?vStrength/vPeaks:0,hAvg:hPeaks?hStrength/hPeaks:0};
    return c._bm;
  }
+ /* --- open doors/windows + empty spaces that need filling ---
+    A framed void is judged by what is NOT there: a strong frame around a
+    dark or see-through-bright interior with little panel texture/seams.
+    An open leaf/sash adds a split interior (one side void, one side panel),
+    an off-centre seam, or a diagonal leaf edge. Weak evidence stays weak:
+    confidence is shown and the user can delete/reclassify/type exact sizes. */
+ function regionStats(x0,y0,x1,y1){
+   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(W,x1);y1=Math.min(H,y1);
+   var area=Math.max(1,(x1-x0)*(y1-y0));
+   var mean=rectSum(iGray,x0,y0,x1,y1)/area;
+   var meanSq=rectSum(iGraySq,x0,y0,x1,y1)/area;
+   return{mean:mean,std:Math.sqrt(Math.max(0,meanSq-mean*mean)),
+     tex:rectSum(iMag,x0,y0,x1,y1)/area};
+ }
+ function openMetrics(c){
+   if(c._om)return c._om;
+   var w=c.x1-c.x0,h=c.y1-c.y0,ix=w*0.07,iy=h*0.07;
+   var whole=regionStats(c.x0+ix,c.y0+iy,c.x1-ix,c.y1-iy);
+   var left=regionStats(c.x0+ix,c.y0+iy,c.x0+w*0.36,c.y1-iy);
+   var right=regionStats(c.x1-w*0.36,c.y0+iy,c.x1-ix,c.y1-iy);
+   var top=regionStats(c.x0+ix,c.y0+iy,c.x1-ix,c.y0+h*0.36);
+   var bottom=regionStats(c.x0+ix,c.y1-h*0.36,c.x1-ix,c.y1-iy);
+   var seamV=0,seamVAt=0.5,seamH=0,seamHAt=0.5,bx,by,v;
+   for(bx=Math.round(c.x0+w*0.16);bx<c.x1-w*0.16;bx+=2){
+     v=rectSum(iGx,bx-1,c.y0+iy,bx+1,c.y1-iy)/Math.max(1,(h-2*iy)*2);
+     if(v>seamV){seamV=v;seamVAt=(bx-c.x0)/Math.max(1,w)}
+   }
+   for(by=Math.round(c.y0+h*0.16);by<c.y1-h*0.16;by+=2){
+     v=rectSum(iGy,c.x0+ix,by-1,c.x1-ix,by+1)/Math.max(1,(w-2*ix)*2);
+     if(v>seamH){seamH=v;seamHAt=(by-c.y0)/Math.max(1,h)}
+   }
+   var diag=0,samples=0;
+   for(by=Math.round(c.y0+iy);by<c.y1-iy;by+=2)for(bx=Math.round(c.x0+ix);bx<c.x1-ix;bx+=2){
+     samples++;
+     var pp=by*W+bx;
+     if(mag[pp]>125&&Math.abs(gx[pp])>52&&Math.abs(gy[pp])>52)diag++;
+   }
+   function contV(xx){var hits=0,n=0;for(var yy=Math.round(c.y0+iy);yy<c.y1-iy;yy+=2){n++;
+     if(Math.max(Math.abs(gx[yy*W+sceneClamp(xx-1,1,W-2)]),Math.abs(gx[yy*W+sceneClamp(xx,1,W-2)]),Math.abs(gx[yy*W+sceneClamp(xx+1,1,W-2)]))>72)hits++}
+     return n?hits/n:0}
+   function contVRange(xx,yA,yB){var hits=0,n=0;for(var yy=Math.round(yA);yy<yB;yy+=2){n++;
+     if(Math.max(Math.abs(gx[yy*W+sceneClamp(xx-1,1,W-2)]),Math.abs(gx[yy*W+sceneClamp(xx,1,W-2)]),Math.abs(gx[yy*W+sceneClamp(xx+1,1,W-2)]))>72)hits++}
+     return n?hits/n:0}
+   function contH(yy){var hits=0,n=0;for(var xx=Math.round(c.x0+ix);xx<c.x1-ix;xx+=2){n++;
+     if(Math.max(Math.abs(gy[sceneClamp(yy-1,1,H-2)*W+xx]),Math.abs(gy[sceneClamp(yy,1,H-2)*W+xx]),Math.abs(gy[sceneClamp(yy+1,1,H-2)*W+xx]))>72)hits++}
+     return n?hits/n:0}
+   c._om={whole:whole,left:left,right:right,top:top,bottom:bottom,
+     contL:contV(Math.round(c.x0)),contR:contV(Math.round(c.x1)),
+     contT:contH(Math.round(c.y0)),contB:contH(Math.round(c.y1)),
+     contLBot:contVRange(Math.round(c.x0),c.y1-(c.y1-c.y0)*0.34,c.y1-iy),
+     contRBot:contVRange(Math.round(c.x1),c.y1-(c.y1-c.y0)*0.34,c.y1-iy),
+     sideDiff:Math.abs(left.mean-right.mean),vertDiff:Math.abs(top.mean-bottom.mean),
+     seamV:seamV,seamVAt:seamVAt,seamH:seamH,seamHAt:seamHAt,
+     diagDensity:samples?diag/samples:0,bars:barMetrics(c)};
+   return c._om;
+ }
+ function classifyOpenCandidate(c){
+   var om=openMetrics(c),bottom=c.y1/H;
+   var frameSideTop=Math.min(c.bs.left,c.bs.right,c.bs.top);
+   var frameAll=c.bs.min;
+   var darkVoid=c.surround-c.inside,brightVoid=c.inside-c.surround;
+   var extremeDark=c.inside<60&&darkVoid>24;
+   var seeThrough=brightVoid>34;
+   var garageLike=c.wf>=0.48&&c.aspect>=1.45&&om.bars.hSeams>=3;
+   if(garageLike&&!extremeDark)return null;
+   var split=Math.max(om.sideDiff,om.vertDiff);
+   var oneSideVoid=Math.min(om.left.mean,om.right.mean,om.top.mean,om.bottom.mean)<62||
+     Math.max(om.left.mean,om.right.mean,om.top.mean,om.bottom.mean)>c.surround+34;
+   var frameCont=Math.min(om.contL,om.contR,om.contT);
+   var panelBars=om.bars.vBars>=4&&om.bars.hSeams>=1;
+   var lowPanel=sceneClamp(1-Math.max(0,om.bars.vBars-2)/7,0,1);
+   var lowTex=sceneClamp(1-Math.max(0,om.whole.tex-18)/52,0,1);
+   var lowStd=sceneClamp(1-Math.max(0,om.whole.std-20)/58,0,1);
+   var voidScore=Math.max(sceneClamp((darkVoid-10)/58,0,1),sceneClamp((brightVoid-12)/62,0,1));
+   var frameScore=sceneClamp(frameSideTop/72,0,1);
+   var doorGeom=c.hf>=0.27&&c.wf>=0.10&&c.wf<=0.46&&c.aspect>=0.22&&c.aspect<=0.92&&bottom>=floorFrac-0.17;
+   var windowGeom=c.hf>=0.12&&c.hf<=0.68&&c.wf>=0.11&&c.wf<=0.58&&c.aspect>=0.35&&c.aspect<=2.4&&bottom<floorFrac+0.04;
+   var wideGeom=c.wf>=0.26&&c.hf>=0.17&&c.aspect>1.08&&bottom>=floorFrac-0.15;
+   var genericGeom=c.wf>=0.105&&c.hf>=0.14&&c.aspect>=0.25&&c.aspect<=3.1;
+   if(!genericGeom||frameSideTop<15||frameCont<0.50||panelBars)return null;
+   var leafEvidence=(om.sideDiff>24&&oneSideVoid)||om.diagDensity>0.028||
+     (om.seamV>58&&Math.abs(om.seamVAt-0.5)>0.13&&oneSideVoid);
+   var sashEvidence=(split>30&&oneSideVoid)||
+     (Math.max(om.seamV,om.seamH)>62&&split>20&&oneSideVoid);
+   var uniformVoid=(extremeDark||seeThrough)&&om.whole.tex<34&&om.whole.std<36&&split<30;
+   var score=frameScore*54+voidScore*58+lowTex*24+lowStd*16+lowPanel*16+c.wf*c.hf*86+
+     Math.min(28,split*0.32)+Math.min(22,om.diagDensity*420)+
+     Math.min(18,Math.max(om.seamV,om.seamH)*0.14);
+   var out=null;
+   if(doorGeom&&om.vertDiff<62&&Math.min(om.contLBot,om.contRBot)>0.24&&(extremeDark||seeThrough||(leafEvidence&&darkVoid>8))){
+     out={state:leafEvidence?'open-door':'empty-doorway',
+       label:leafEvidence?'Open Doorway — needs a door':'Empty Doorway — needs a door',
+       fill:'door',score:score+34};
+   }else if(windowGeom&&bottom<floorFrac-0.02&&sashEvidence&&(extremeDark||seeThrough||oneSideVoid)){
+     out={state:'open-window',label:'Open Window — needs a window',fill:'window',score:score+32};
+   }else if(windowGeom&&bottom<floorFrac-0.02&&uniformVoid&&frameAll>15){
+     out={state:'empty-window',label:'Empty Window Frame — needs a window',fill:'window',score:score+26};
+   }else if((wideGeom||genericGeom)&&uniformVoid&&frameSideTop>18){
+     var fillDoor=bottom>=floorFrac-0.08&&c.hf>=0.30;
+     out={state:wideGeom&&bottom>=floorFrac-0.10?'missing-gate-space':'empty-opening',
+       label:'Empty Opening — fits a door/window',fill:fillDoor?'door':'window',score:score+20};
+   }
+   if(!out)return null;
+   out.conf=Math.round(sceneClamp(38+(out.score-112)*0.34,40,93));
+   out.metrics=om;
+   return out;
+ }
+ for(var on2=0;on2<4;on2++){
+   var openSpacePick=pickBest(function(c){
+     var cl=classifyOpenCandidate(c);
+     return cl?cl.score:-1;
+   },function(c){
+     if(!classifyOpenCandidate(c))return false;
+     /* one void, one box: no overlapping duplicates of the same space */
+     for(var oi=0;oi<usedCat.length;oi++){
+       var ou=usedCat[oi];if(ou._type!=='open-space')continue;
+       var oix=Math.max(0,Math.min(c.x1,ou.x1)-Math.max(c.x0,ou.x0));
+       var oiy=Math.max(0,Math.min(c.y1,ou.y1)-Math.max(c.y0,ou.y0));
+       var smaller=Math.min((c.x1-c.x0)*(c.y1-c.y0),(ou.x1-ou.x0)*(ou.y1-ou.y0));
+       if(smaller>0&&(oix*oiy)/smaller>0.25)return false;
+     }
+     return true;
+   },usedCat);
+   if(!openSpacePick||openSpacePick.score<112)break;
+   var opc=openSpacePick.c,opCl=classifyOpenCandidate(opc);
+   opc._type='open-space';usedCat.push(opc);
+   var opq=quad(opc.x0,opc.y0,opc.x1,opc.y1);
+   elements.push({type:'open-space',label:opCl.label,baseLabel:opCl.label,
+     conf:opCl.conf,quad:opq,box:boxOf(opq),openState:opCl.state,needsFill:true,
+     fillRecommended:opCl.fill,fillChoice:opCl.fill,
+     where:opc.x0/W<0.34?'on the left':(opc.x1/W>0.66?'on the right':'in the middle')});
+ }
  /* garage doors: very wide, bottom at driveway/floor, horizontal panel seams */
  for(var gn2=0;gn2<2;gn2++){
    var garPick=pickBest(function(c){
@@ -2012,7 +2170,11 @@ function sceneAnalyzePixels(data,W,H){
    var midY0=dc.y0+(dc.y1-dc.y0)*0.42,midY1=dc.y0+(dc.y1-dc.y0)*0.62;
    var leftBlob=rectSum(iMag,dc.x0+3,midY0,dc.x0+(dc.x1-dc.x0)*0.24,midY1);
    var rightBlob=rectSum(iMag,dc.x1-(dc.x1-dc.x0)*0.24,midY0,dc.x1-3,midY1);
+   var dOpen=classifyOpenCandidate(dc);
+   var dOpenState=(dOpen&&(dOpen.state==='open-door'||dOpen.state==='empty-doorway'))?dOpen.state:null;
    elements.push({type:'door',label:'Door',conf:dConf,quad:dq,box:boxOf(dq),
+     openState:dOpenState,needsFill:!!dOpenState,
+     fillRecommended:dOpenState?'door':null,fillChoice:dOpenState?'door':null,
      knobSide:rightBlob>=leftBlob?'right':'left',
      where:dc.x0/W<0.34?'on the left':(dc.x1/W>0.66?'on the right':'in the middle')});
  }
@@ -2027,9 +2189,12 @@ function sceneAnalyzePixels(data,W,H){
    if(!winPick||winPick.score<92+wn*20)break;
    var wc=winPick.c;wc._type='window';usedRects.push(wc);
    var wq=quad(wc.x0,wc.y0,wc.x1,wc.y1);
+   var wOpen=classifyOpenCandidate(wc);
+   var wOpenState=(wOpen&&(wOpen.state==='open-window'||wOpen.state==='empty-window'))?wOpen.state:null;
    elements.push({type:'window',label:'Window',
      conf:Math.round(sceneClamp(42+(winPick.score-92)*0.30,45,94)),
-     quad:wq,box:boxOf(wq),
+     quad:wq,box:boxOf(wq),openState:wOpenState,needsFill:!!wOpenState,
+     fillRecommended:wOpenState?'window':null,fillChoice:wOpenState?'window':null,
      where:wc.x0/W<0.34?'on the left':(wc.x1/W>0.66?'on the right':'in the middle')});
  }
  /* gates: framed panel(s) standing in a fence line / driveway, bars inside */
@@ -2117,7 +2282,7 @@ function sceneAnalyzePixels(data,W,H){
    });
  });
  var catExplainsStair=elements.some(function(e){
-   return ['fence','rail','gate','garage-door','beam','window-guard','spiral'].indexOf(e.type)>-1&&e.conf>=55;});
+   return ['open-space','door','window','fence','rail','gate','garage-door','beam','window-guard','spiral'].indexOf(e.type)>-1&&e.conf>=55;});
  if(stair&&!catExplainsStair&&stair.score>78&&Math.round(sceneClamp(40+(stair.score-78)*0.42,45,93))>=55){
    var sy0=stair.m*stair.x0+stair.c,sy1=stair.m*stair.x1+stair.c,lift=H*0.24;
    var sq=[{x:stair.x0/W,y:(sy0-lift)/H},{x:stair.x1/W,y:(sy1-lift)/H},
@@ -2130,7 +2295,7 @@ function sceneAnalyzePixels(data,W,H){
  }
  /* porch steps: repeating horizontal tread edges in lower half (short run) */
  var hasStairEl=elements.some(function(e){return e.type==='stairs'});
- if(!hasStairEl){
+ if(!hasStairEl&&!catExplainsStair){
    var treadRuns=[];
    for(var py=Math.round(H*0.42);py<Math.round(H*0.97);py+=2){
      var runStart=-1,gap=0;
@@ -2219,9 +2384,10 @@ function sceneAnalyzePixels(data,W,H){
 }
 /* scene:end */
 
-var SCENE_COLORS={door:'#ffb347',wall:'#4da3ff',floor:'#c98a4b',window:'#7fd4ff',stairs:'#e33b3b',opening:'#7ee2a0',rail:'#3fae5a',fence:'#9b7bff','window-guard':'#35d0ba',gate:'#ff8a5c',spiral:'#ff5ca8',beam:'#ffd23f','garage-door':'#6ee7ff'};
+var SCENE_COLORS={'open-space':'#7ee2a0',door:'#ffb347',wall:'#4da3ff',floor:'#c98a4b',window:'#7fd4ff',stairs:'#e33b3b',opening:'#7ee2a0',rail:'#3fae5a',fence:'#9b7bff','window-guard':'#35d0ba',gate:'#ff8a5c',spiral:'#ff5ca8',beam:'#ffd23f','garage-door':'#6ee7ff'};
 var MULTI_COLORS=['#ffb347','#3fae5a','#4da3ff','#ff5ca8','#35d0ba','#ffd23f','#9b7bff','#ff8a5c'];
 function sceneMsg(t){var el=$('sceneMsg');if(el)el.textContent=t}
+function sceneMsgText(){var el=$('sceneMsg');return el?el.textContent:''}
 function ppiNow(){
  var calIn=parseFloat($('calInches').value)||12;
  return S.pts.cal.length===2?pxDist(S.pts.cal[0],S.pts.cal[1])/calIn:0;
@@ -2229,6 +2395,20 @@ function ppiNow(){
 function quadEdgeInches(q,ppi){
  if(!ppi||!S.img)return{w:0,h:0};
  return{w:pxDist(q[0],q[1])/ppi,h:pxDist(q[0],q[3])/ppi};
+}
+/* Pure: what the scanner may arrange on its own. Open spaces to fill come
+   first, then doors/windows/gates/fences/guards/garage/beams. Rails, stairs
+   and spiral stairs are deliberately absent: only assumed when asked. */
+function autoArrangeCandidate(elements){
+ var order=['open-space','door','window','gate','fence','window-guard','garage-door','beam','opening'];
+ for(var oi=0;oi<order.length;oi++){
+  var best=null;
+  (elements||[]).forEach(function(e){
+   if(e.type===order[oi]&&e.conf>=55&&(!best||e.conf>best.conf))best=e;
+  });
+  if(best)return best;
+ }
+ return null;
 }
 function analyzePhoto(auto){
  if(!S.img){sceneMsg('Scan or upload a photo in Step 1 first.');return null}
@@ -2244,23 +2424,34 @@ function analyzePhoto(auto){
  S.sceneOrig=cloneScene();
  renderSceneChips();renderEditPanel();drawMeasure();
  if(!res.elements.length){
-   sceneMsg('I could not clearly see a door, wall, floor, window or stairs in this photo. '+
-     'Straight-on, well-lit photos work best. You can add a door, window or steps yourself in the edit panel below, or measure manually.');
-   editMsg('We did not find a door, window or steps. Pick a type above, tap Add, and drag a box on the photo — or measure with your tape.');
+   sceneMsg('I could not clearly see an open space, door or window to fill in this photo. '+
+     'Straight-on, well-lit photos work best. You can add an open space, door or window yourself in the edit panel below, or measure manually.');
+   editMsg('We did not find an open space, door or window. Pick Open Spaces above, tap Add, and drag a box around the space — or measure with your tape.');
    return res;
  }
  var names=res.elements.map(function(e){
    return e.label.toLowerCase()+(e.where?' '+e.where:'')+' ('+e.conf+'%)';
  });
- sceneMsg('I see: '+names.join(', ')+'. Check them in “Check What We Found — Edit It Yourself” below: fix the measurements or boxes before you pick a design.');
- editMsg('Pick one type above, then edit one object at a time: type its exact measurements, drag its box, change what it is, delete it, or add one we missed — then tap Looks Right.');
+ var openCount=res.elements.filter(function(e){return e.type==='open-space'}).length;
+ sceneMsg('I see: '+names.join(', ')+'. '+(openCount?
+   'I look for the open space first so we can fill it with a door or window. Touch the open space and just its measurement lines highlight. ':
+   '')+'Rails and stairs are only used if you pick them. Check everything in “Check What We Found — Edit It Yourself” below before you pick a design.');
+ editMsg('Touch an open space on the photo — just its lines highlight, with small measurements. Tap a measurement line to edit that one number, or pick a category below. One object at a time unless you choose more.');
  if(auto!==false){
-   var specific=res.elements.filter(function(e){
-     return ['door','window','stairs','opening','rail','fence','window-guard','gate','spiral','beam','garage-door'].indexOf(e.type)>-1;
-   });
-   var best=specific.length?specific[0]:res.elements[0];
-   if(best&&best.conf>=55){S.editType=best.type;S.sceneSel=res.elements.indexOf(best);arrangeScene(best,true);renderEditPanel()}
-   else if(best){S.editType=best.type;S.sceneSel=res.elements.indexOf(best);renderSceneChips();renderEditPanel();drawMeasure()}
+   var best=autoArrangeCandidate(res.elements);
+   if(best){S.editType=best.type;S.sceneSel=res.elements.indexOf(best);arrangeScene(best,true);renderEditPanel()}
+   else{
+     /* weak fillable find: select it for editing, do not arrange yet.
+        Rails/stairs/spiral alone: select nothing — only when asked. */
+     var weak=res.elements.filter(function(e){
+       return ['open-space','door','window','gate','fence','window-guard','garage-door','beam','opening'].indexOf(e.type)>-1;
+     })[0];
+     if(weak){S.editType=weak.type;S.sceneSel=res.elements.indexOf(weak);renderSceneChips();renderEditPanel();drawMeasure()}
+     else if(res.elements.some(function(e){return ['stairs','rail','spiral'].indexOf(e.type)>-1})){
+       sceneMsg(sceneMsgText()+' I also see possible rails/stairs, but I will not assume those — pick Rails, Stairs or Spiral Stairs below only if that is the job you want.');
+       renderSceneChips();renderEditPanel();drawMeasure();
+     }
+   }
  }
  return res;
 }
@@ -2277,7 +2468,9 @@ function renderSceneChips(){
    b.title=chipActive?(S.multiSelect?'Tap to add/remove this object':'Tap to edit this one'):'Pick '+(TYPE_NAMES[el.type]||el.type)+' in Check What We Found to edit this';
    b.style.borderColor=SCENE_COLORS[el.type]||'#888';
    b.innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+
-     (S.multiSelect&&inSet?((chosenIdx.indexOf(i)+1)+' · '):'')+el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'%'))+'<small>'+fmtIn(elW(el))+' × '+fmtIn(elH(el))+(chipActive?(S.multiSelect?(inSet?' · selected — tap to remove':' · tap to add'):' · tap to edit'):' · pick its category below to edit')+'</small>';
+     (S.multiSelect&&inSet?((chosenIdx.indexOf(i)+1)+' · '):'')+el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'%'))+
+     ((el.openState&&el.type!=='open-space')?' · open — needs fill':'')+
+     '<small>'+fmtIn(elW(el))+' × '+fmtIn(elH(el))+(isFillable(el)?(' · fill with '+(fillChoiceOf(el)==='window'?'window':'door')):'')+(chipActive?(S.multiSelect?(inSet?' · selected — tap to remove':' · tap to add'):' · touch it on the photo'):' · pick its category below to edit')+'</small>';
    b.addEventListener('click',function(){selectElement(i,true)});
    wrap.appendChild(b);
  });
@@ -2295,8 +2488,8 @@ function renderSceneChips(){
  }
 }
 function sceneActionText(el){
- return{door:'fit security door',window:'fit window guard',stairs:'fit stair handrail',
-   wall:'railing along wall base',floor:'railing on floor line',opening:'fit design to opening',
+ return{'open-space':'fill open space with door/window',door:'fit security door',window:'fit window guard',stairs:'fit stair handrail',
+   wall:'wall context — pick an open space to fill',floor:'floor context — pick an open space to fill',opening:'fill opening with door/window',
    rail:'fit railing',fence:'fit fence','window-guard':'fit window guard',gate:'fit gate',
    spiral:'fit spiral staircase',beam:'structural steel / beams','garage-door':'fit garage door'}[el.type]||'arrange design';
 }
@@ -2324,8 +2517,29 @@ function arrangeScene(el,auto,variant){
  if(!el.added&&!el.edited&&!el.snapped)snapQuadToEdges(el);
  var ppi=ppiNow(),q=el.quad.map(function(p){return{x:p.x,y:p.y}}),msg='';
  initElementMeasures(el);
- if(el.type==='door'&&variant!=='railing-beside-door'){
-   setDesignById('security-door');
+ if(el.type==='open-space'||el.type==='opening'){
+   var fill=fillChoiceOf(el);
+   setDesignById(fill==='window'?'window-guard':'security-door');
+   if(!ppi){
+     var assumedW=fill==='window'?36:(parseFloat(($('doorAssumeIn')||{}).value)||36);
+     S.pts.cal=[{x:q[0].x,y:q[0].y},{x:q[1].x,y:q[1].y}];
+     $('calInches').value=assumedW;
+     S.tapOrder=S.tapOrder.filter(function(m){return m!=='cal'});
+     S.tapOrder.push('cal','cal');
+     ppi=ppiNow();
+     S.sceneAssumption='Opening size estimated assuming a '+assumedW+'-inch opening width — type your exact opening measurements below or calibrate with your tape.';
+   }
+   var om2=quadEdgeInches(q,ppi);
+   S.widthIn=elW(el)||om2.w;S.heightIn=elH(el)||om2.h;syncManualFields();
+   S.autoBox={x0:el.box.x0,y0:el.box.y0,x1:el.box.x1,y1:el.box.y1};
+   setMeasureLinesFromQuad(q);
+   applySceneQuad(q,'the open space to fill ('+(el.added?'added by you':el.conf+'% sure')+')');
+   msg='I found the open space'+(el.where?' '+el.where:'')+' ('+(el.added?'added by you':el.conf+'% sure')+'). '+
+     'Fill open space with '+fill+': opening size '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+
+     ' ('+(S.widthIn*S.heightIn/144).toFixed(1)+' sq ft). I fitted the '+S.design.name.toLowerCase()+
+     ' exactly into the opening at its angle. Touch the space to see just its measurement lines; tap Door Fill / Window Fill below to switch.';
+ }else if(el.type==='door'&&variant!=='railing-beside-door'){
+   setDesignById(isFillable(el)&&fillChoiceOf(el)==='window'?'window-guard':'security-door');
    if(!ppi){
      var assumed=parseFloat(($('doorAssumeIn')||{}).value)||36;
      S.pts.cal=[{x:q[0].x,y:q[0].y},{x:q[1].x,y:q[1].y}];
@@ -2339,9 +2553,10 @@ function arrangeScene(el,auto,variant){
    S.widthIn=elW(el)||dm.w;S.heightIn=elH(el)||dm.h;syncManualFields();
    setMeasureLinesFromQuad(q);
    applySceneQuad(q,'the door I see ('+el.conf+'% sure)');
-   msg='I see a door '+(el.where||'')+' ('+el.conf+'% sure, knob on the '+el.knobSide+'). '+
-     'I fitted a security door exactly to it: '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'. '+
-     'Tap “Railing beside door” to place a railing next to it instead.';
+   msg=(el.openState?('I see an open door '+(el.where||'')+' — it needs filling. Fill open space with '+(fillChoiceOf(el)==='window'?'window':'door')+': opening size ')
+                     :('I see a door '+(el.where||'')+' ('+el.conf+'% sure, knob on the '+el.knobSide+'). I fitted a security door exactly to it: '))+
+     fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'. '+
+     'Rails are only used if you ask — tap “Railing beside door” only if you want a railing next to it.';
  }else if(el.type==='door'&&variant==='railing-beside-door'){
    setDesignById('picket-rail');
    var floorY=S.scene?S.scene.floorY:q[3].y;
@@ -2357,7 +2572,7 @@ function arrangeScene(el,auto,variant){
    applySceneQuad(q,'beside the door, bottom on the floor line');
    msg='Placed a railing beside the door, bottom on the floor line, '+railIn+' inches high. Drag the corner dots in Step 4 to adjust.';
  }else if(el.type==='window'){
-   setDesignById('window-guard');
+   setDesignById(isFillable(el)&&fillChoiceOf(el)==='door'?'security-door':'window-guard');
    if(!ppi){
      var wAssume=36;
      S.pts.cal=[{x:q[0].x,y:q[0].y},{x:q[1].x,y:q[1].y}];
@@ -2371,7 +2586,8 @@ function arrangeScene(el,auto,variant){
    S.widthIn=elW(el)||wm.w;S.heightIn=elH(el)||wm.h;syncManualFields();
    setMeasureLinesFromQuad(q);
    applySceneQuad(q,'the window I see ('+el.conf+'% sure)');
-   msg='I see a window '+(el.where||'')+' ('+el.conf+'% sure). I fitted a window guard to it: '+
+   msg=(el.openState?('I see an open window '+(el.where||'')+' — it needs filling. Fill open space with '+(fillChoiceOf(el)==='door'?'door':'window')+': opening size ')
+                     :('I see a window '+(el.where||'')+' ('+el.conf+'% sure). I fitted a window guard to it: '))+
      fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'.';
  }else if(el.type==='stairs'||el.type==='spiral'){
    setDesignById(elSteps(el)<=6?'porch-railing':'stair-rail');
@@ -2397,32 +2613,17 @@ function arrangeScene(el,auto,variant){
    msg='I see '+el.label.toLowerCase()+' '+(el.where||'')+' ('+(el.added?'added by you':el.conf+'% sure')+'). '+
      'I fitted the '+S.design.name.toLowerCase()+' to it: '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'.';
  }else if(el.type==='wall'||el.type==='floor'){
-   if(S.design.kind==='door'||S.design.kind==='window'||S.design.kind==='stair')
-     setDesignById('picket-rail');
-   var wall=S.scene.elements.filter(function(e){return e.type==='wall'})[0];
-   var opening=S.scene.elements.filter(function(e){return e.type==='opening'})[0];
-   var fy=S.scene.floorY||0.82;
-   var spanEl=opening||wall||el;
-   var sx0=spanEl.box.x0+0.015,sx1=spanEl.box.x1-0.015;
-   var railH=parseFloat(($('railHeightIn')||{}).value)||36;
-   var top=fy-(ppi?railH*ppi/S.img.naturalHeight:0.30);
-   q=[{x:sx0,y:top},{x:sx1,y:top},{x:sx1,y:fy},{x:sx0,y:fy}];
-   if(ppi){var fm=quadEdgeInches(q,ppi);if(fm.w>0)S.widthIn=fm.w}
-   if(el.userW>0)S.widthIn=el.userW;
-   S.heightIn=el.userH>0?el.userH:railH;syncManualFields();
+   /* Wall/floor are context. Never assume rails or stairs from them:
+      redirect to the best open space/door/window to fill, if there is one. */
+   var fillTarget=autoArrangeCandidate(S.scene?S.scene.elements:[]);
+   if(fillTarget&&fillTarget!==el){arrangeScene(fillTarget,auto);return}
+   if(['picket','horizontal','scroll','cable','stair','porch','straight-stairs','spiral'].indexOf(S.design.kind)>-1)
+     setDesignById('security-door');
+   S.widthIn=elW(el)||S.widthIn;S.heightIn=elH(el)||S.heightIn;syncManualFields();
    setMeasureLinesFromQuad(q);
-   applySceneQuad(q,'along the wall base, bottom on the floor line');
-   msg='I see '+(wall?'a wall':'the floor')+' and the floor line ('+el.conf+'% sure). '+
-     'I placed the '+S.design.name.toLowerCase()+' along the wall base, bottom on the floor, '+
-     railH+' inches high, spanning '+fmtIn(S.widthIn)+'. Tap a door or window chip to fit those instead.';
- }else if(el.type==='opening'){
-   S.autoBox={x0:el.box.x0,y0:el.box.y0,x1:el.box.x1,y1:el.box.y1};
-   var om=quadEdgeInches(q,ppi);
-   S.widthIn=elW(el)||om.w;S.heightIn=elH(el)||om.h;syncManualFields();
-   setMeasureLinesFromQuad(q);
-   applySceneQuad(q,'the opening I see ('+el.conf+'% sure)');
-   msg='I see an opening ('+el.conf+'% sure) and fitted the '+S.design.name.toLowerCase()+
-     ' to it: '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'.';
+   applySceneQuad(q,'the '+(el.type==='wall'?'wall':'floor')+' I see ('+el.conf+'% sure)');
+   msg='I see the '+(el.type==='wall'?'wall':'floor')+' ('+el.conf+'% sure). I will not assume rails or stairs from that — '+
+     'touch an open space, door or window to fill it, or pick Rails/Stairs below only if that is the job you want.';
  }
  if(S.sceneAssumption)msg+=' '+S.sceneAssumption;
  msg+=' Check it in the edit panel — type your exact measurements or drag the box — then tap Looks Right.';
@@ -2433,89 +2634,95 @@ function arrangeScene(el,auto,variant){
  fitMessage('Arranged from scene analysis: fitted to '+S.fitSource+'. '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'.');
 }
 function drawSceneOverlay(x,c){
+ S.dimHits=[];
  if(!S.scene||!S.scene.elements)return;
  var chosen=selectedIndices();
- /* dim everything except the selected object(s): dark veil over the whole
-    photo, then the original photo redrawn bright inside each selected
-    outline — so exactly the chosen object stands out. */
- if(chosen.length&&S.img){
-   x.save();
-   x.fillStyle='rgba(5,8,14,0.52)';x.fillRect(0,0,c.width,c.height);
-   chosen.forEach(function(i){
-     var el=S.scene.elements[i];if(!el)return;
-     x.save();x.beginPath();
-     el.quad.forEach(function(p,j){
-       if(j===0)x.moveTo(p.x*c.width,p.y*c.height);
-       else x.lineTo(p.x*c.width,p.y*c.height);
-     });
-     x.closePath();x.clip();
-     x.drawImage(S.img,0,0,c.width,c.height);
-     x.restore();
-   });
-   x.restore();
- }
+ /* Just the lines: clean highlighted outline + dimension lines around the
+    touched space, small measurement labels along the lines. No big-number
+    popup, no dark veil, no fill. Tap a line/label to edit that parameter. */
  S.scene.elements.forEach(function(el,i){
    var selPos=chosen.indexOf(i),sel=selPos>-1,active=S.sceneSel===i;
    var col=S.multiSelect&&sel?MULTI_COLORS[selPos%MULTI_COLORS.length]:(SCENE_COLORS[el.type]||'#fff');
    var sameType=S.multiSelect||(S.editType&&el.type===S.editType);
    if(!sel&&!sameType&&!S.showOtherTypes)return;
    x.save();
-   x.globalAlpha=sel?1:(sameType?0.55:0.16);
-   if(sel){ /* translucent fill inside the exact outline */
-     x.beginPath();
-     el.quad.forEach(function(p,j){
-       if(j===0)x.moveTo(p.x*c.width,p.y*c.height);
-       else x.lineTo(p.x*c.width,p.y*c.height);
-     });
-     x.closePath();
-     x.fillStyle=col;x.globalAlpha=active?0.20:0.14;x.fill();x.globalAlpha=1;
-   }
+   x.globalAlpha=sel?1:(sameType?0.5:0.15);
    x.strokeStyle=col;
-   if(sel){x.shadowColor=col;x.shadowBlur=active?18:10}
-   x.lineWidth=active?Math.max(6,c.width/150):(sel?Math.max(5,c.width/190):Math.max(3,c.width/300));
-   x.setLineDash(sel?[]:[14,9]);
+   if(sel){x.shadowColor=col;x.shadowBlur=active?10:6}
+   x.lineWidth=active?Math.max(4,c.width/220):(sel?Math.max(3.5,c.width/260):Math.max(2,c.width/420));
+   x.setLineDash(sel?[]:[10,8]);
    x.beginPath();
    el.quad.forEach(function(p,j){
      if(j===0)x.moveTo(p.x*c.width,p.y*c.height);
      else x.lineTo(p.x*c.width,p.y*c.height);
    });
    x.closePath();x.stroke();x.setLineDash([]);
-   if(!sel&&!sameType){x.restore();return}
-   var num=S.multiSelect&&sel?((selPos+1)+' · '):'';
-   var label=num+el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited':el.conf+'%'))+
-     ' · '+fmtIn(elW(el))+'×'+fmtIn(elH(el))+(el.type==='stairs'?(' · '+elSteps(el)+' steps'):'');
-   x.font='bold '+Math.max(15,c.width/48)+'px Arial';x.textAlign='left';
-   var tw=x.measureText(label).width+24;
+   if(!sel){x.restore();return}
+   /* small label, normal size like the rest of the compact UI */
+   var num=S.multiSelect?((selPos+1)+' · '):'';
+   var label=num+el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited':el.conf+'%'));
+   var fs=Math.max(12,Math.min(17,c.width/64));
+   x.font='bold '+fs+'px Arial';x.textAlign='left';
+   var tw=x.measureText(label).width+16;
    var lx=clamp(el.quad[0].x*c.width,4,Math.max(4,c.width-tw-4));
-   var ly=clamp(el.quad[0].y*c.height-14,38,c.height-8);
-   x.fillStyle='rgba(0,0,0,.85)';
+   var ly=clamp(el.quad[0].y*c.height-10,30,c.height-6);
+   x.fillStyle='rgba(0,0,0,.82)';
    x.beginPath();
-   if(x.roundRect)x.roundRect(lx,ly-32,tw,40,20);else x.rect(lx,ly-32,tw,40);
-   x.fill();x.strokeStyle=col;x.lineWidth=2;x.stroke();
-   x.fillStyle=col;x.fillText(label,lx+12,ly-4);
-   if(sel){
-     /* dimension labels on the top and side edges */
-     function edgeLabel(text,a,b,dy){
-       var mx=(a.x+b.x)/2*c.width,my=(a.y+b.y)/2*c.height+dy;
-       x.font='bold '+Math.max(14,c.width/52)+'px Arial';
-       var w2=x.measureText(text).width+18;
-       x.fillStyle='rgba(0,0,0,.85)';
-       x.beginPath();
-       if(x.roundRect)x.roundRect(mx-w2/2,my-17,w2,34,17);else x.rect(mx-w2/2,my-17,w2,34);
-       x.fill();x.strokeStyle=col;x.lineWidth=1.5;x.stroke();
-       x.fillStyle='#fff';x.textAlign='center';x.fillText(text,mx,my+6);x.textAlign='left';
+   if(x.roundRect)x.roundRect(lx,ly-fs-9,tw,fs+13,8);else x.rect(lx,ly-fs-9,tw,fs+13);
+   x.fill();x.strokeStyle=col;x.lineWidth=1.5;x.stroke();
+   x.fillStyle=col;x.fillText(label,lx+8,ly-3);
+   /* dimension lines with end ticks + small tappable labels */
+   var q=el.quad.map(function(p){return{x:p.x*c.width,y:p.y*c.height}});
+   var off=Math.max(16,c.width/46);
+   function dimLine(param,text,a,b,ox,oy){
+     var a2={x:a.x+ox,y:a.y+oy},b2={x:b.x+ox,y:b.y+oy};
+     var dx=b2.x-a2.x,dy=b2.y-a2.y,len=Math.sqrt(dx*dx+dy*dy)||1;
+     var nx=-dy/len,ny=dx/len,tick=Math.max(6,c.width/130);
+     x.save();
+     x.strokeStyle=S.activeParam===param?'#7ee2a0':col;
+     x.lineWidth=S.activeParam===param?Math.max(4,c.width/230):Math.max(2.5,c.width/340);
+     x.shadowColor=x.strokeStyle;x.shadowBlur=S.activeParam===param?10:4;
+     x.beginPath();
+     x.moveTo(a.x,a.y);x.lineTo(a2.x,a2.y);
+     x.moveTo(b.x,b.y);x.lineTo(b2.x,b2.y);
+     x.moveTo(a2.x,a2.y);x.lineTo(b2.x,b2.y);
+     x.moveTo(a2.x-nx*tick,a2.y-ny*tick);x.lineTo(a2.x+nx*tick,a2.y+ny*tick);
+     x.moveTo(b2.x-nx*tick,b2.y-ny*tick);x.lineTo(b2.x+nx*tick,b2.y+ny*tick);
+     x.stroke();
+     var mx=(a2.x+b2.x)/2,my=(a2.y+b2.y)/2;
+     x.font='bold '+fs+'px Arial';x.textAlign='center';
+     var w2=x.measureText(text).width+14;
+     mx=clamp(mx,w2/2+3,c.width-w2/2-3);my=clamp(my,fs+8,c.height-6);
+     x.fillStyle=S.activeParam===param?'rgba(20,52,30,.94)':'rgba(0,0,0,.84)';
+     x.beginPath();
+     if(x.roundRect)x.roundRect(mx-w2/2,my-fs-6,w2,fs+12,8);else x.rect(mx-w2/2,my-fs-6,w2,fs+12);
+     x.fill();x.strokeStyle=S.activeParam===param?'#7ee2a0':col;x.lineWidth=1.5;x.stroke();
+     x.fillStyle='#fff';x.fillText(text,mx,my+fs*0.36);
+     x.restore();
+     if(active){
+       /* generous touch target around the small label + line */
+       var padX=Math.max(26,w2/2+8),padY=Math.max(24,fs+12);
+       S.dimHits.push({param:param,index:i,
+         x0:(mx-padX)/c.width,y0:(my-padY)/c.height,
+         x1:(mx+padX)/c.width,y1:(my+padY)/c.height});
      }
-     edgeLabel(fmtIn(elW(el)),el.quad[0],el.quad[1],-8);
-     edgeLabel(fmtIn(elH(el)),el.quad[1],el.quad[2],0);
-     /* corner pins on the active object */
-     if(active)el.quad.forEach(function(p,ci){
-       x.beginPath();x.arc(p.x*c.width,p.y*c.height,Math.max(17,c.width/44),0,7);
-       x.fillStyle=S.nudgeCorner===ci?'#7ee2a0':'#ffb347';x.fill();
-       x.lineWidth=4;x.strokeStyle='#101216';x.stroke();
-       x.fillStyle='#101216';x.font='bold '+Math.max(13,c.width/58)+'px Arial';x.textAlign='center';
-       x.fillText(String(ci+1),p.x*c.width,p.y*c.height+5);x.textAlign='left';
-     });
    }
+   dimLine('width',fmtIn(elW(el)),q[0],q[1],0,-off);
+   dimLine('height',fmtIn(elH(el)),q[1],q[2],off,0);
+   dimLine('area',(elW(el)*elH(el)/144).toFixed(1)+' sq ft',q[3],q[2],0,off);
+   if(el.type==='stairs'||el.type==='spiral'){
+     var midL={x:(q[0].x+q[3].x)/2,y:(q[0].y+q[3].y)/2};
+     var midR={x:(q[1].x+q[2].x)/2,y:(q[1].y+q[2].y)/2};
+     dimLine('angle',Math.round(el.angle||35)+'° · '+elSteps(el)+' steps',midL,midR,0,0);
+   }
+   /* corner pins on the active object — tap one to select that corner */
+   if(active)el.quad.forEach(function(p,ci){
+     x.beginPath();x.arc(p.x*c.width,p.y*c.height,Math.max(13,c.width/58),0,7);
+     x.fillStyle=S.nudgeCorner===ci?'#7ee2a0':'#ffb347';x.fill();
+     x.lineWidth=3;x.strokeStyle='#101216';x.stroke();
+     x.fillStyle='#101216';x.font='bold '+Math.max(11,c.width/72)+'px Arial';x.textAlign='center';
+     x.fillText(String(ci+1),p.x*c.width,p.y*c.height+4);x.textAlign='left';
+   });
    x.restore();
  });
  if(S.editDrag&&S.editDrag.kind==='add'){
@@ -2597,21 +2804,33 @@ function snapQuadToEdges(el){
 }
 
 /* ---------- editable detection review: edit measurements before design ---------- */
-var TYPE_NAMES={stairs:'Stairs',door:'Doors',rail:'Rails',fence:'Fences','window-guard':'Window Guards',
+var TYPE_NAMES={'open-space':'Open Spaces',stairs:'Stairs',door:'Doors',rail:'Rails',fence:'Fences','window-guard':'Window Guards',
  gate:'Gates',spiral:'Spiral Stairs',beam:'Structural Support Beams','garage-door':'Garage Doors',
  window:'Windows',wall:'Wall',floor:'Floor',opening:'Opening'};
-var TYPE_SINGULAR={stairs:'Stairs',door:'Door',rail:'Rail',fence:'Fence','window-guard':'Window Guard',
+var TYPE_SINGULAR={'open-space':'Open Space',stairs:'Stairs',door:'Door',rail:'Rail',fence:'Fence','window-guard':'Window Guard',
  gate:'Gate',spiral:'Spiral Stairs',beam:'Structural Support Beam','garage-door':'Garage Door',
  window:'Window',wall:'Wall',floor:'Floor',opening:'Opening'};
-/* primary categories in Jawanza's order, then context types */
-var TYPE_ORDER=['stairs','door','rail','fence','window-guard','gate','spiral','beam','garage-door','window','wall','floor','opening'];
-var PRIMARY_TYPES=TYPE_ORDER.slice(0,9);
+/* Open Spaces first (look for the open space and fill it), then Jawanza's
+   nine categories, then context types */
+var TYPE_ORDER=['open-space','stairs','door','rail','fence','window-guard','gate','spiral','beam','garage-door','window','wall','floor','opening'];
+var PRIMARY_TYPES=TYPE_ORDER.slice(0,10);
+function isFillable(el){return !!el&&(el.type==='open-space'||el.type==='opening'||!!el.openState)}
+function recommendedFill(el){
+ if(!el)return 'door';
+ if(el.fillRecommended)return el.fillRecommended;
+ var aspect=(el.box.x1-el.box.x0)/Math.max(0.01,(el.box.y1-el.box.y0));
+ var floorY=(S.scene&&S.scene.floorY)||0.82;
+ /* tall opening reaching the floor = door; raised / wider opening = window */
+ return (el.box.y1>=floorY-0.08&&(el.box.y1-el.box.y0)>=0.30)||aspect<0.62?'door':'window';
+}
+function fillChoiceOf(el){return (el&&(el.fillChoice||el.fillRecommended))||recommendedFill(el)}
 function designForElement(el){
  if(!el)return S.design;
+ if(isFillable(el))return designById(fillChoiceOf(el)==='window'?'window-guard':'security-door');
  var id={stairs:(elSteps(el)<=6?'porch-railing':'stair-rail'),door:'security-door',rail:'picket-rail',
   fence:'picket-fence','window-guard':'window-guard',gate:(elW(el)>72?'drive-gate':'walk-gate'),
   spiral:'spiral',beam:'steel-frame','garage-door':'garage-door',window:'window-guard',
-  wall:'picket-rail',floor:'picket-rail',opening:S.design.id}[el.type]||S.design.id;
+  wall:'custom-fabrication',floor:'custom-fabrication'}[el.type]||S.design.id;
  return designById(id);
 }
 function estimateForElement(el){
@@ -2680,7 +2899,7 @@ function selectionStatusText(){
   return 'Choosing more than one: '+chosen+' object'+(chosen===1?'':'s')+' selected'+
    (el0?('. Editing measurements for: '+el0.label+'. Tap another object to add it; tap the editing one again to remove it.'):' — tap objects to add them.');
  }
- if(!S.editType)return 'Pick a category above first — Stairs, Doors, Rails, Fences, Window Guards, Gates, Spiral Stairs, Beams or Garage Doors.';
+ if(!S.editType)return 'Pick a category above first — Open Spaces, Stairs, Doors, Rails, Fences, Window Guards, Gates, Spiral Stairs, Beams or Garage Doors.';
  var total=typeCount(S.editType),el=selectedEl();
  if(!el)return 'Category: '+TYPE_NAMES[S.editType]+' — none picked yet. '+
    (total?('Tap one below.'):('We found none. Tap + Add '+TYPE_SINGULAR[S.editType]+' to add one yourself.'));
@@ -2701,7 +2920,7 @@ function setEditType(t,announce){
   S.sceneSel=firstIndexOfType(t); /* then exactly one of the new type, if any */
   S.multiSel=S.sceneSel!=null?[S.scene.elements[S.sceneSel].id]:[];
  }
- renderSceneChips();renderEditPanel();drawMeasure();
+ renderSceneChips();renderEditPanel();drawMeasure();renderParamControls(false);
  if(announce!==false){
   var el=selectedEl();
   editMsg(el?(TYPE_NAMES[t]+' picked. '+(S.multiSelect?('Editing '+el.label+'; '+selectedIndices().length+' selected in all. Tap more objects to add them.'):('One at a time: '+el.label+' is selected. Tap another to switch.')))
@@ -2724,6 +2943,8 @@ function sceneScalePpi(){
   if(win)return pxDist(win.quad[0],win.quad[1])/36;
   var gar=S.scene.elements.filter(function(e){return e.type==='garage-door'})[0];
   if(gar)return pxDist(gar.quad[0],gar.quad[1])/96;
+  var open=S.scene.elements.filter(function(e){return e.type==='open-space'})[0];
+  if(open)return pxDist(open.quad[0],open.quad[1])/36;
  }
  return S.img?S.img.naturalWidth/240:50;
 }
@@ -2731,6 +2952,10 @@ function initElementMeasures(el){
  var ppi=sceneScalePpi();
  if(el.autoW==null)el.autoW=Math.max(6,pxDist(el.quad[0],el.quad[1])/ppi);
  if(el.autoH==null)el.autoH=(el.type==='wall'||el.type==='floor')?(parseFloat(($('railHeightIn')||{}).value)||36):Math.max(6,pxDist(el.quad[0],el.quad[3])/ppi);
+ if(isFillable(el)){
+  if(!el.fillRecommended)el.fillRecommended=recommendedFill(el);
+  if(!el.fillChoice)el.fillChoice=el.fillRecommended;
+ }
  if(el.type==='stairs'){
   if(el.autoSteps==null)el.autoSteps=el.stepCount||el.treads||4;
   if(el.riseIn==null)el.riseIn=Math.round(clamp(el.autoH/Math.max(1,el.autoSteps),4,10)*4)/4;
@@ -2747,7 +2972,7 @@ function renumberScene(){
  S.scene.elements.forEach(function(e){totals[e.type]=(totals[e.type]||0)+1});
  S.scene.elements.forEach(function(e){
   counts[e.type]=(counts[e.type]||0)+1;
-  var base=e.type==='stairs'?(e.subtype==='full'?'Stairs':'Steps'):TYPE_SINGULAR[e.type];
+  var base=e.baseLabel||(e.type==='stairs'?(e.subtype==='full'?'Stairs':'Steps'):TYPE_SINGULAR[e.type]);
   e.label=totals[e.type]>1?base+' '+counts[e.type]:base;
  });
 }
@@ -2760,9 +2985,10 @@ function editedSummary(){
  if(!S.scene)return'';
  var parts=[];
  S.scene.elements.forEach(function(el){
-  if(el.added)parts.push(el.label+' added by you: '+fmtIn(elW(el))+' × '+fmtIn(elH(el)));
+  var fillNote=isFillable(el)?(' — fill with '+(fillChoiceOf(el)==='window'?'window':'door')):'';
+  if(el.added)parts.push(el.label+' added by you: '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+fillNote);
   else if(el.userW>0||el.userH>0||el.userSteps>0)
-   parts.push(el.label+': we measured '+fmtIn(el.autoW)+' × '+fmtIn(el.autoH)+' — you changed it to '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+(el.type==='stairs'?(', '+elSteps(el)+' steps'):''));
+   parts.push(el.label+': we measured '+fmtIn(el.autoW)+' × '+fmtIn(el.autoH)+' — you changed it to '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+(el.type==='stairs'?(', '+elSteps(el)+' steps'):'')+fillNote);
  });
  return parts.join('; ');
 }
@@ -2805,6 +3031,231 @@ function applyEditedToPlacement(el,announce){
  renderDesignResult();buildModel();renderOverlay();renderQuote();
  if(announce)editMsg(el.label+' set to '+fmtIn(S.widthIn)+' wide × '+fmtIn(S.heightIn)+' high. That size drives the design, 3D model, estimate and quote.');
 }
+
+/* ---------- one-tap touch parameters ----------
+   Tap a measurement line/label on the photo, or one parameter chip, and
+   only that parameter's editor opens. One parameter active at a time.
+   Just the lines highlight on the photo — small labels, no big popup. */
+function paramPulse(elm){
+ if(!elm)return;
+ elm.classList.remove('parampulse');void elm.offsetWidth;elm.classList.add('parampulse');
+}
+function refreshAfterParam(el,dimensional){
+ if(el&&dimensional){applyEditedToPlacement(el,false)}
+ else{
+  renderCatalog();renderDesignResult();buildModel();renderOverlay();renderQuote();
+ }
+ drawMeasure();
+ if(typeof renderEditListOnly==='function')renderEditListOnly();
+ if(typeof updateCompare==='function')updateCompare();
+ renderParamControls(true);
+}
+function setElementSize(el,w,h){
+ if(!el)return;
+ var oldW=elW(el),oldH=elH(el);
+ if(w>0)el.userW=w;
+ if(h>0)el.userH=h;
+ el.edited=true;
+ resizeQuadToMeasures(el,oldW,oldH);
+}
+function paramDefs(){
+ var el=selectedEl(),defs=[];
+ var W=el?elW(el):S.widthIn,H=el?elH(el):S.heightIn;
+ defs.push({id:'width',label:'Width',value:fmtIn(W),kind:'number',unit:'inches',step:1,min:6,
+  get:function(){return el?elW(el):S.widthIn},
+  set:function(v){if(el)setElementSize(el,v,0);else{S.widthIn=v;syncManualFields();S.fitDirty=true}}});
+ defs.push({id:'height',label:'Height',value:fmtIn(H),kind:'number',unit:'inches',step:1,min:6,
+  get:function(){return el?elH(el):S.heightIn},
+  set:function(v){if(el)setElementSize(el,0,v);else{S.heightIn=v;syncManualFields();S.fitDirty=true}}});
+ defs.push({id:'area',label:'Square feet',value:(W*H/144).toFixed(1)+' sq ft',kind:'number',unit:'sq ft',step:1,min:1,
+  get:function(){return Math.round(((el?elW(el):S.widthIn)*(el?elH(el):S.heightIn)/144)*10)/10},
+  set:function(v){var w=el?elW(el):S.widthIn;if(w>0){var h=v*144/w;
+    if(el)setElementSize(el,0,h);else{S.heightIn=h;syncManualFields();S.fitDirty=true}}}});
+ if(el&&(el.type==='stairs'||el.type==='spiral')){
+  defs.push({id:'steps',label:'Steps',value:String(elSteps(el)),kind:'number',unit:'steps',step:1,min:1,max:40,
+   get:function(){return elSteps(el)},
+   set:function(v){el.userSteps=Math.max(1,Math.round(v));el.edited=true;
+     setElementSize(el,0,elSteps(el)*(el.riseIn||7))}});
+  defs.push({id:'rise',label:'Rise',value:(el.riseIn||7)+' in',kind:'number',unit:'inches',step:0.25,min:3,max:12,
+   get:function(){return el.riseIn||7},
+   set:function(v){el.riseIn=v;el.edited=true;setElementSize(el,0,elSteps(el)*v)}});
+  defs.push({id:'tread',label:'Tread',value:(el.treadIn||11)+' in',kind:'number',unit:'inches',step:0.25,min:6,max:18,
+   get:function(){return el.treadIn||11},
+   set:function(v){el.treadIn=v;el.runIn=elSteps(el)*v;el.edited=true;
+     el.angle=Math.round(Math.atan2(el.riseIn||7,v)*180/Math.PI)}});
+  defs.push({id:'angle',label:'Angle',value:Math.round(el.angle||35)+'°',kind:'number',unit:'degrees',step:1,min:10,max:55,
+   get:function(){return Math.round(el.angle||35)},
+   set:function(v){el.angle=v;el.riseIn=Math.round(Math.tan(v*Math.PI/180)*(el.treadIn||11)*4)/4;
+     el.edited=true;setElementSize(el,0,elSteps(el)*el.riseIn)}});
+ }
+ if(isFillable(el)){
+  defs.push({id:'fill',label:'Fill type',value:fillChoiceOf(el)==='window'?'Window':'Door',kind:'options',
+   options:[{value:'door',label:'Door Fill'},{value:'window',label:'Window Fill'}],
+   get:function(){return fillChoiceOf(el)},
+   set:function(v){el.fillChoice=v;el.edited=true}});
+ }
+ if(S.design.kind==='spiral'||(el&&el.type==='spiral')){
+  defs.push({id:'diameter',label:'Diameter',value:S.spiralDia+' in',kind:'options',
+   options:[48,54,60,66,72].map(function(v){return{value:String(v),label:v+' in'}}),
+   get:function(){return String(S.spiralDia)},
+   set:function(v){S.spiralDia=+v;var d=$('spiralDia');if(d)d.value=String(v);
+     if(S.design.kind==='spiral'){S.widthIn=S.spiralDia;S.fitDirty=true}}});
+  defs.push({id:'turn',label:'Turn',value:S.spiralRot+'°',kind:'options',
+   options:[180,270,360,450].map(function(v){return{value:String(v),label:v+'°'}}),
+   get:function(){return String(S.spiralRot)},
+   set:function(v){S.spiralRot=+v;var d=$('spiralRot');if(d)d.value=String(v)}});
+ }
+ defs.push({id:'finish',label:'Finish',value:S.finish.name,kind:'options',
+  options:FINISHES.map(function(f){return{value:f.name,label:f.name}}),
+  get:function(){return S.finish.name},
+  set:function(v){S.finish=finishByName(v);var fn=$('finishName');if(fn)fn.textContent=v}});
+ defs.push({id:'spacing',label:'Spacing',value:S.spacing+' in',kind:'options',
+  options:[3,4,5,6].map(function(v){return{value:String(v),label:v+' in'}}),
+  get:function(){return String(S.spacing)},
+  set:function(v){S.spacing=+v;var d=$('spacing');if(d)d.value=String(v)}});
+ defs.push({id:'topRail',label:'Top rail',value:S.topRail,kind:'options',
+  options:[{value:'flat',label:'Flat'},{value:'round',label:'Round'},
+           {value:'spear',label:'Spear'},{value:'none',label:'None'}],
+  get:function(){return S.topRail},
+  set:function(v){S.topRail=v;var d=$('topRail');if(d)d.value=v}});
+ if(el||S.fitQuad){
+  defs.push({id:'corner',label:'Corner',value:String((S.nudgeCorner||0)+1),kind:'options',
+   options:[0,1,2,3].map(function(v){return{value:String(v),label:'Corner '+(v+1)}}),
+   get:function(){return String(S.nudgeCorner||0)},
+   set:function(v){S.nudgeCorner=+v;drawMeasure()}});
+ }
+ return defs;
+}
+function renderParamControls(preserveFocus){
+ var hosts=document.querySelectorAll('.paramhost');
+ if(!hosts.length)return;
+ var defs=paramDefs(),el=selectedEl();
+ if(S.activeParam&&!defs.some(function(d){return d.id===S.activeParam}))S.activeParam=null;
+ hosts.forEach(function(host){
+  var focused=preserveFocus&&host.contains(document.activeElement);
+  var focusVal=focused?document.activeElement.value:null;
+  var wasParamInput=focused&&document.activeElement.classList&&
+    document.activeElement.classList.contains('paraminput');
+  var html='<div class="paramchips" role="group" aria-label="Tap one parameter to edit it">';
+  defs.forEach(function(d){
+   html+='<button type="button" class="paramchip'+(S.activeParam===d.id?' sel':'')+
+     '" data-param="'+d.id+'" aria-pressed="'+(S.activeParam===d.id)+'">'+
+     d.label+': <strong>'+d.value+'</strong></button>';
+  });
+  html+='</div>';
+  var active=defs.filter(function(d){return d.id===S.activeParam})[0];
+  if(active){
+   html+='<div class="parameditor" data-active-param="'+active.id+'">'+
+     '<span class="parameditorlabel">Editing '+active.label.toLowerCase()+
+     (el?' — '+el.label:'')+'</span>';
+   if(active.kind==='number'){
+    html+='<div class="paramstepper">'+
+     '<button type="button" class="paramstep" data-step="-1" aria-label="Decrease '+active.label+'">−</button>'+
+     '<label class="paraminputwrap"><input class="paraminput" type="number" inputmode="decimal" '+
+       'min="'+(active.min||0)+'" '+(active.max?'max="'+active.max+'" ':'')+
+       'step="'+active.step+'" value="'+active.get()+'" aria-label="'+active.label+' in '+active.unit+'">'+
+       '<span>'+active.unit+'</span></label>'+
+     '<button type="button" class="paramstep" data-step="1" aria-label="Increase '+active.label+'">+</button></div>';
+   }else{
+    html+='<div class="paramoptions">'+active.options.map(function(o){
+      return '<button type="button" class="paramoption'+(String(active.get())===String(o.value)?' sel':'')+
+        '" data-value="'+o.value+'" aria-pressed="'+(String(active.get())===String(o.value))+'">'+o.label+'</button>';
+    }).join('')+'</div>';
+    if(active.id==='corner'){
+     html+='<div class="paramoptions paramnudge">'+
+      [['-1,0','← Left'],['0,-1','↑ Up'],['0,1','↓ Down'],['1,0','→ Right']].map(function(n){
+        return '<button type="button" class="paramoption" data-nudge="'+n[0]+'">'+n[1]+'</button>';
+      }).join('')+'</div>';
+    }
+   }
+   html+='</div>';
+  }
+  host.innerHTML=html;
+  host.querySelectorAll('.paramchip').forEach(function(chip){
+   chip.addEventListener('click',function(){
+    paramPulse(chip);
+    activateParam(chip.dataset.param,true,host);
+   });
+  });
+  if(!active)return;
+  var dimensional=['width','height','area','steps','rise','tread','angle','fill'].indexOf(active.id)>-1;
+  host.querySelectorAll('.paramstep').forEach(function(btn){
+   btn.addEventListener('click',function(){
+    if(el)pushSceneUndo();
+    var v=(+active.get()||0)+(+btn.dataset.step)*active.step;
+    if(active.min!=null)v=Math.max(active.min,v);
+    if(active.max!=null)v=Math.min(active.max,v);
+    active.set(Math.round(v*100)/100);
+    refreshAfterParam(el,dimensional);
+    var ed=host.querySelector('.parameditor');paramPulse(ed);
+   });
+  });
+  var input=host.querySelector('.paraminput');
+  if(input){
+   if(focused&&focusVal!=null)input.value=focusVal;
+   input.addEventListener('focus',function(){if(el)pushSceneUndo();paramPulse(input)});
+   input.addEventListener('input',function(){
+    var v=parseFloat(input.value);
+    if(!(v>0))return;
+    if(active.min!=null)v=Math.max(active.min,v);
+    if(active.max!=null)v=Math.min(active.max,v);
+    active.set(v);
+    refreshAfterParam(el,dimensional);
+   });
+   input.addEventListener('change',function(){renderParamControls(false);drawMeasure()});
+   if(wasParamInput){ /* typing must not lose the keypad/focus on re-render */
+     try{input.focus({preventScroll:true})}catch(e){input.focus()}
+     try{input.setSelectionRange(input.value.length,input.value.length)}catch(e){}
+   }
+  }
+  host.querySelectorAll('.paramoption').forEach(function(btn){
+   btn.addEventListener('click',function(){
+    if(btn.dataset.nudge){
+     var target=el||null,quad=target?target.quad:S.fitQuad;
+     if(!quad)return;
+     if(target)pushSceneUndo();
+     var parts=btn.dataset.nudge.split(','),step=0.0035,p=quad[S.nudgeCorner||0];
+     p.x=clamp(p.x+(+parts[0])*step,-0.05,1.05);
+     p.y=clamp(p.y+(+parts[1])*step,-0.05,1.05);
+     if(target){target.edited=true;
+       target.box={x0:Math.min(quad[0].x,quad[3].x),y0:Math.min(quad[0].y,quad[1].y),
+                   x1:Math.max(quad[1].x,quad[2].x),y1:Math.max(quad[2].y,quad[3].y)}}
+     else S.fitManual=true;
+     refreshAfterParam(target,!!target);
+     if(typeof applyOverlay==='function')applyOverlay();
+     return;
+    }
+    if(el&&dimensional)pushSceneUndo();
+    active.set(btn.dataset.value);
+    refreshAfterParam(el,dimensional);
+    if(el&&active.id==='fill'){renderSceneChips();renderEditPanel()}
+   });
+  });
+ });
+}
+function activateParam(id,focus,host){
+ S.activeParam=id;
+ renderParamControls(false);
+ var scope=host||document;
+ var chip=scope.querySelector('.paramchip[data-param="'+id+'"]')||
+          document.querySelector('.paramchip[data-param="'+id+'"]');
+ paramPulse(chip);
+ if(focus){
+  var input=(host&&host.querySelector('.paraminput'))||
+            document.querySelector('.paramhost .paraminput');
+  var opt=(host&&host.querySelector('.paramoption.sel'))||
+          document.querySelector('.paramhost .paramoption.sel');
+  var target=input||opt;
+  if(target){
+   try{target.focus({preventScroll:false})}catch(e){target.focus()}
+   if(input&&input.select)input.select();
+   paramPulse(target.closest?target.closest('.parameditor'):target);
+  }
+ }
+ var el=selectedEl();
+ editMsg('Editing one parameter: '+id+(el?' for '+el.label:'')+'. Tap another chip or measurement line to switch.');
+}
+
 function editMsg(t){var e=$('editMsg');if(e)e.textContent=t}
 function selectedEl(){return (S.scene&&S.sceneSel!=null)?S.scene.elements[S.sceneSel]:null}
 function selectElement(i,announce){
@@ -2830,7 +3281,7 @@ function selectElement(i,announce){
  }
  var el=selectedEl();
  if(el&&!el.added&&!el.snapped)snapQuadToEdges(el); /* exact highlight on select */
- renderSceneChips();renderEditPanel();drawMeasure();renderQuote();
+ renderSceneChips();renderEditPanel();drawMeasure();renderQuote();renderParamControls(false);
  if(el&&announce)editMsg(S.multiSelect
    ?(el.label+' selected ('+selectedIndices().length+' in all). Editing its measurements below — tap more objects to add them.')
    :(el.label+' selected — only this one, highlighted exactly. Type your exact measurements below, or drag its corner dots.'));
@@ -2930,7 +3381,7 @@ function renderEditPanel(){
  }
  prepareSceneElements();
  if(!S.editType){
-  ed.innerHTML='<p class="muted"><strong>Pick a category above first</strong> — Stairs, Doors, Rails, Fences, Window Guards, Gates, Spiral Stairs, Beams or Garage Doors. Then you edit one object at a time.</p>';
+  ed.innerHTML='<p class="muted"><strong>Pick a category above first</strong> — Open Spaces first, then Stairs, Doors, Rails, Fences, Window Guards, Gates, Spiral Stairs, Beams or Garage Doors. Then you edit one object at a time.</p>';
   return;
  }
  var shown=0;
@@ -2941,6 +3392,8 @@ function renderEditPanel(){
   b.className='edititem'+(selectedIndices().indexOf(i)>-1?' sel':'')+(S.sceneSel===i?' editing':'');
   var tag=el.added?'<span class="editedbadge">added by you</span>':
     ((el.userW>0||el.userH>0||el.userSteps>0)?'<span class="editedbadge">edited by you</span>':el.conf+'% sure');
+  if(el.openState&&el.type!=='open-space')tag+=' · <span class="editedbadge">open — needs fill</span>';
+  if(isFillable(el))tag+=' · fill with '+(fillChoiceOf(el)==='window'?'window':'door');
   b.innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+el.label+' — '+tag+
    '<small>'+fmtIn(elW(el))+' wide × '+fmtIn(elH(el))+' high'+
    (el.type==='stairs'?(' · '+elSteps(el)+' steps · about '+Math.round(el.angle||35)+'°'):'')+
@@ -2960,9 +3413,21 @@ function renderEditPanel(){
    '<label>Tread depth (inches)<input id="edTread" type="number" inputmode="decimal" min="6" max="18" step="0.25" value="'+(el.treadIn||11)+'"></label>'+
    '<label>Total run (inches)<input id="edRun" type="number" inputmode="decimal" min="6" step="1" value="'+Math.round(el.runIn||elSteps(el)*(el.treadIn||11))+'"></label></div>';
  }
+ var fillHtml='';
+ if(isFillable(el)){
+  var fc=fillChoiceOf(el),fr=el.fillRecommended||recommendedFill(el);
+  fillHtml='<div class="fillbox"><p class="muted"><strong>Fill this open space with:</strong> '+
+   'we recommend a <strong>'+fr+'</strong> for this opening size and position. Tap to switch.</p>'+
+   '<div class="typebtns filltoggle" role="group" aria-label="Fill type">'+
+   '<button type="button" class="typebtn fillbtn'+(fc==='door'?' sel':'')+'" data-fill="door" aria-pressed="'+(fc==='door')+'">Door Fill</button>'+
+   '<button type="button" class="typebtn fillbtn'+(fc==='window'?' sel':'')+'" data-fill="window" aria-pressed="'+(fc==='window')+'">Window Fill</button>'+
+   '</div></div>';
+ }
  ed.innerHTML=
   '<h4 style="margin:14px 0 4px">'+selectionStatusText()+'</h4>'+
-  '<p class="muted">Edit this one object\'s measurements:</p>'+
+  fillHtml+
+  '<p class="muted">Touch the space on the photo — just its lines highlight. Tap a measurement line, or one parameter below, to edit just that one:</p>'+
+  '<div class="paramhost" id="paramHostEdit"></div>'+
   '<div class="compare" id="edCompare"></div>'+
   '<div class="snaprow"><button class="bigbtn alt" id="edSnap" type="button">Snap Highlight to Edges</button>'+
   '<span class="muted">Highlight hugs the object\'s real edges, as exact as the photo allows. Your typed measurements and the site visit confirm the final size.</span></div>'+
@@ -2981,6 +3446,17 @@ function renderEditPanel(){
   '<div class="btnrow"><button class="bigbtn alt" id="edResetItem" type="button">Reset This One to Auto</button>'+
   '<button class="bigbtn alt" id="edDelete" type="button">Delete This One</button></div>';
  updateCompare();
+ ed.querySelectorAll('.fillbtn').forEach(function(b){
+  b.addEventListener('click',function(){
+   pushSceneUndo();
+   el.fillChoice=b.dataset.fill;el.edited=true;S.activeParam='fill';
+   applyEditedToPlacement(el,false);
+   renderSceneChips();renderEditPanel();drawMeasure();
+   editMsg('Fill this open space with a '+el.fillChoice+': opening size '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+
+     '. The '+S.design.name.toLowerCase()+' is fitted into the opening. Type exact opening measurements below if ours are off.');
+  });
+ });
+ renderParamControls();
  var snapBtn=$('edSnap');
  if(snapBtn)snapBtn.addEventListener('click',function(){
   pushSceneUndo();
@@ -2990,7 +3466,7 @@ function renderEditPanel(){
                :('Highlight is already on the strongest edges we can see for '+el.label+'. Drag a corner or nudge it for a finer fit.'));
  });
  ed.querySelectorAll('.cornerbtn').forEach(function(b){
-  b.addEventListener('click',function(){S.nudgeCorner=+b.dataset.corner;renderEditPanel();drawMeasure()});
+  b.addEventListener('click',function(){S.nudgeCorner=+b.dataset.corner;S.activeParam='corner';renderEditPanel();drawMeasure();renderParamControls(false)});
  });
  ed.querySelectorAll('[data-nudge]').forEach(function(b){
   b.addEventListener('click',function(){
@@ -3010,6 +3486,9 @@ function renderEditPanel(){
   b.className='typebtn'+(el.type===t?' sel':'');b.textContent=TYPE_SINGULAR[t];
   b.addEventListener('click',function(){
    pushSceneUndo();el.type=t;el.edited=true;S.editType=t;S.addType=null; /* selector follows this one object */
+   if(t==='open-space'){el.baseLabel='Empty Opening — fits a door/window';el.openState=el.openState||'empty-opening';el.needsFill=true;
+     el.fillRecommended=recommendedFill(el);if(!el.fillChoice)el.fillChoice=el.fillRecommended}
+   else if(t!=='opening'){el.baseLabel=null;if(t!=='door'&&t!=='window'){el.openState=null;el.needsFill=false}}
    if((t==='stairs'||t==='spiral')&&el.autoSteps==null){el.autoSteps=t==='spiral'?12:4;el.riseIn=7;el.treadIn=11;el.runIn=el.autoSteps*11;el.subtype=t==='spiral'?'spiral':'porch'}
    renumberScene();applyEditedToPlacement(el,false);
    renderSceneChips();renderEditPanel();drawMeasure();
@@ -3084,6 +3563,8 @@ function renderEditListOnly(){
   var i=+item.dataset.index,el=S.scene.elements[i];
   if(!el)return;
   var tag=el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'% sure');
+  if(el.openState&&el.type!=='open-space')tag+=' · open — needs fill';
+  if(isFillable(el))tag+=' · fill with '+(fillChoiceOf(el)==='window'?'window':'door');
   item.innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+el.label+' — '+tag+
    '<small>'+fmtIn(elW(el))+' wide × '+fmtIn(elH(el))+' high'+
    (el.type==='stairs'?(' · '+elSteps(el)+' steps · about '+Math.round(el.angle||35)+'°'):'')+
@@ -3116,21 +3597,41 @@ function editPointerDown(e){
   try{e.target.setPointerCapture(e.pointerId)}catch(err){}
   return true;
  }
- if(!S.editMode||!S.scene)return false;
+ if(!S.scene)return false;
+ /* tap a measurement line/label: edit that one parameter, keypad opens */
+ var hit=(S.dimHits||[]).filter(function(h){
+   return p.x>=h.x0&&p.x<=h.x1&&p.y>=h.y0&&p.y<=h.y1;
+ })[0];
+ if(hit){
+   S.editMode=true;
+   if(S.sceneSel!==hit.index)selectElement(hit.index,false);
+   renderEditPanel();drawMeasure();
+   activateParam(hit.param,true,$('paramHostEdit'));
+   var panel=$('editPanel');
+   if(panel)panel.scrollIntoView({behavior:reduced?'auto':'smooth',block:'nearest'});
+   return true;
+ }
  var el=selectedEl(),rect=p.rect;
- if(el){
+ if(el&&S.editMode){
   for(var i=0;i<4;i++){
    var dx=(el.quad[i].x-p.x)*rect.width,dy=(el.quad[i].y-p.y)*rect.height;
-   if(Math.sqrt(dx*dx+dy*dy)<34){
-    pushSceneUndo();S.nudgeCorner=i;S.editDrag={kind:'corner',corner:i,el:el};
+   if(Math.sqrt(dx*dx+dy*dy)<38){
+    pushSceneUndo();S.nudgeCorner=i;S.activeParam='corner';
+    S.editDrag={kind:'corner',corner:i,el:el};
     try{e.target.setPointerCapture(e.pointerId)}catch(err){}
+    renderParamControls(false);drawMeasure();
+    editMsg('Corner '+(i+1)+' selected. Drag it, or tap a nudge arrow below.');
     return true;
    }
   }
  }
+ /* touch an object: open spaces always select on touch (just their lines
+    highlight); other objects select in edit mode / their category / multi */
  var best=null,bestArea=1e9;
  S.scene.elements.forEach(function(cand,i){
-  if(!S.multiSelect&&(!S.editType||cand.type!==S.editType))return; /* single: only chosen category; multi: any category */
+  var touchable=S.editMode||S.multiSelect||cand.type==='open-space'||
+    (S.editType&&cand.type===S.editType);
+  if(!touchable)return;
   var b=cand.box;
   if(p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1){
    var area=(b.x1-b.x0)*(b.y1-b.y0);
@@ -3138,12 +3639,15 @@ function editPointerDown(e){
   }
  });
  if(best!=null){
-  var wasActive=S.sceneSel===best;
-  selectElement(best,false);
+  var wasActive=S.sceneSel===best,wasEditMode=S.editMode;
+  S.editMode=true;
+  selectElement(best,true);
   if(S.multiSelect&&wasActive)return true; /* tap removed it; no drag */
-  pushSceneUndo();
-  S.editDrag={kind:'move',el:selectedEl(),last:p};
-  try{e.target.setPointerCapture(e.pointerId)}catch(err){}
+  if(wasEditMode){
+   pushSceneUndo();
+   S.editDrag={kind:'move',el:selectedEl(),last:p};
+   try{e.target.setPointerCapture(e.pointerId)}catch(err){}
+  }
   return true;
  }
  return false;
@@ -3177,13 +3681,15 @@ function editPointerUp(e){
   var x0=Math.min(d.start.x,p.x),x1=Math.max(d.start.x,p.x),
       y0=Math.min(d.start.y,p.y),y1=Math.max(d.start.y,p.y);
   if(x1-x0<0.04||y1-y0<0.04){ /* simple tap: place a starter box there */
-   var w=d.type==='door'?0.18:(d.type==='garage-door'?0.72:((d.type==='stairs'||d.type==='fence'||d.type==='rail'||d.type==='beam')?0.5:0.32)),h=d.type==='door'?0.52:(d.type==='garage-door'?0.45:((d.type==='stairs'||d.type==='spiral')?0.42:0.32));
+   var w=(d.type==='door'||d.type==='open-space')?0.20:(d.type==='garage-door'?0.72:((d.type==='stairs'||d.type==='fence'||d.type==='rail'||d.type==='beam')?0.5:0.32)),h=(d.type==='door'||d.type==='open-space')?0.52:(d.type==='garage-door'?0.45:((d.type==='stairs'||d.type==='spiral')?0.42:0.32));
    x0=clamp(p.x-w/2,0.01,0.98-w);x1=x0+w;y0=clamp(p.y-h/2,0.01,0.98-h);y1=y0+h;
   }
   if(!S.scene)S.scene={elements:[],floorY:0.82,floorConf:0};
   var el={id:'added-'+Date.now()+'-'+Math.round(Math.random()*1e6),type:d.type,label:TYPE_SINGULAR[d.type],conf:100,added:true,edited:true,
    quad:[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}],
    box:{x0:x0,y0:y0,x1:x1,y1:y1}};
+  if(d.type==='open-space'||d.type==='opening'){el.baseLabel='Empty Opening — fits a door/window';
+   el.openState='empty-opening';el.needsFill=true}
   if(d.type==='stairs'||d.type==='spiral'){el.subtype=d.type==='spiral'?'spiral':'porch';
    el.stepCount=d.type==='spiral'?12:4;el.autoSteps=el.stepCount;el.angle=35;
    el.slopeLine=[{x:x0,y:y1},{x:x1,y:y0}]}
@@ -3227,7 +3733,8 @@ function editPointerUp(e){
   pushSceneUndo();
   S.scene=JSON.parse(JSON.stringify(S.sceneOrig));S.sceneSel=null;S.addType=null;S.measureNote='';S.multiSel=[];
   prepareSceneElements();
-  var firstSpecific=S.scene.elements.filter(function(e){return ['stairs','door','rail','fence','window-guard','gate','spiral','beam','garage-door','window','opening'].indexOf(e.type)>-1})[0]||S.scene.elements[0];
+  var firstSpecific=autoArrangeCandidate(S.scene.elements)||
+    S.scene.elements.filter(function(e){return ['open-space','door','window','gate','fence','window-guard','garage-door','beam','opening'].indexOf(e.type)>-1})[0]||null;
   S.editType=firstSpecific?firstSpecific.type:null;
   S.sceneSel=S.editType?firstIndexOfType(S.editType):null;
   S.multiSel=S.sceneSel!=null?[S.scene.elements[S.sceneSel].id]:[];
@@ -3236,7 +3743,7 @@ function editPointerUp(e){
  });
  var addBtn=$('editAddBtn');
  if(addBtn)addBtn.addEventListener('click',function(){
-  if(!S.editType){editMsg('Pick a type above first — Door, Window, Steps, Wall, Floor or Opening. Add only adds that type.');
+  if(!S.editType){editMsg('Pick a type above first — Open Spaces, Doors, Windows, Gates and the rest. Add only adds that type.');
    var sel=$('editTypeSelector');if(sel)sel.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});return}
   if(!S.img){editMsg('Scan or upload a photo in Step 1 first, then add the '+TYPE_NAMES[S.editType].toLowerCase()+' on it.');return}
   S.addType=S.editType;S.editMode=true;renderEditPanel();
@@ -3276,8 +3783,18 @@ var analyzeBtnEl=$('analyzeBtn');
 if(analyzeBtnEl)analyzeBtnEl.addEventListener('click',function(){analyzePhoto(false)});
 
 
+/* tap a dimension chip or fit label: edit that one parameter */
+document.querySelectorAll('.dimchip,.fitlabel').forEach(function(chip){
+ chip.addEventListener('click',function(){
+   paramPulse(chip);
+   activateParam(chip.dataset.param,true,$('paramHostQuote'));
+   var host=$('paramHostQuote');
+   if(host)host.scrollIntoView({behavior:reduced?'auto':'smooth',block:'nearest'});
+ });
+});
+
 /* ---------- init ---------- */
-renderCatalog();renderDesignResult();renderEditPanel();drawMeasure();renderOverlay();renderQuote();
+renderCatalog();renderDesignResult();renderEditPanel();drawMeasure();renderOverlay();renderQuote();renderParamControls(false);
 /* ?design=spiral|straight-stairs|porch-railing|steel-frame|custom-fabrication
    (from the Our Work gallery "Recreate This Design" buttons) preselects the
    design and jumps straight to the Design step. */
