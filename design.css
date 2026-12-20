@@ -347,3 +347,104 @@ canvas.stage{width:100%;border-radius:12px}
  .designcard,.paramchip,.paramoption,.paramstep,.dimchip,.swatch{transition:none}
  .parampulse{animation:none}
  .bigbtn:hover,.designcard:hover,.paramchip:hover{transform:none}}
+
+/* ===== v65: vibrant clean modern STEEL + diamond plate + glass =====
+   Scanner camera stays BIG; words/buttons stay compact. Glass chips,
+   panels and inputs over diamond-plate steel; solid fallbacks. */
+.studio{max-width:1280px}
+.studio h1{color:var(--navy);letter-spacing:-.02em}
+.studio .lede{color:var(--muted)}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(246,250,255,.86));
+ -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+ border:1px solid rgba(255,255,255,.95);outline:1px solid rgba(160,182,208,.5);
+ border-radius:20px;box-shadow:0 18px 44px rgba(10,31,61,.14)}
+.panel h2,.panel h3{color:var(--navy)}
+.steps{background:rgba(255,255,255,.82);border-bottom:1px solid var(--border);
+ -webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+ border-radius:0 0 16px 16px}
+.step-progress{color:#c2410c}
+.stepbtn,.modebtn,.scenechip,.ocrchip,.edittypebtn,.edititem,.typebtn,.smallbtn,.paramchip,.paramoption,.dimchip,.swatch{
+ position:relative;overflow:hidden;
+ background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(232,239,248,.68));
+ -webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);
+ border:1px solid rgba(255,255,255,.95);outline:1px solid rgba(160,182,208,.5);color:var(--navy);
+ box-shadow:0 5px 16px rgba(10,31,61,.1),inset 0 1px 0 #fff}
+.stepbtn::after,.modebtn::after,.scenechip::after,.edittypebtn::after,.paramchip::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(115deg,rgba(255,255,255,.5),rgba(255,255,255,.05) 45%,transparent 62%)}
+.stepbtn:hover,.modebtn:hover,.scenechip:hover,.edittypebtn:hover,.edititem:hover,.typebtn:hover,.smallbtn:hover,.paramchip:hover,.paramoption:hover,.dimchip:hover{
+ border-color:#f3b26b;outline-color:rgba(243,178,107,.7)}
+.stepbtn.active{background:linear-gradient(180deg,rgba(240,82,74,.94),rgba(207,36,36,.94));color:#fff}
+.modebtn.active,.scenechip.sel,.ocrchip.sel,.edittypebtn.sel,.typebtn.sel,.paramchip.sel{
+ background:linear-gradient(180deg,rgba(255,193,107,.95),rgba(245,158,11,.92));color:#231300}
+.edittypebtn small,.scenechip small,.edititem small{color:var(--muted)}
+.edittypebtn.sel small{color:#5b3a00}
+.edititem.sel{border-color:#f59e0b;outline:2px solid rgba(245,158,11,.55)}
+.edititem.editing{outline:2px solid rgba(34,197,94,.65)}
+.bigbtn{position:relative;overflow:hidden;border-radius:14px;
+ background:linear-gradient(180deg,rgba(240,82,74,.94),rgba(207,36,36,.94));
+ border:1px solid rgba(255,255,255,.55);color:#fff;
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+ box-shadow:0 10px 26px rgba(207,36,36,.26),inset 0 1px 0 rgba(255,255,255,.65)}
+.bigbtn::after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(115deg,rgba(255,255,255,.42),rgba(255,255,255,.05) 42%,transparent 60%)}
+.bigbtn.alt{background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(232,239,248,.66));
+ border:1px solid rgba(255,255,255,.95);outline:1px solid rgba(160,182,208,.55);color:var(--navy);
+ box-shadow:0 6px 18px rgba(10,31,61,.12),inset 0 1px 0 #fff}
+.bigbtn.alt:hover{background:linear-gradient(180deg,#fff,rgba(255,233,214,.85));border-color:#f3b26b}
+.bigbtn.danger{background:linear-gradient(180deg,rgba(179,38,30,.94),rgba(143,29,23,.94))}
+.note{background:linear-gradient(180deg,rgba(224,242,254,.92),rgba(240,249,255,.82));
+ border:1px solid #bae6fd;color:#0c3a5e}
+.warn{background:linear-gradient(180deg,rgba(255,243,224,.95),rgba(255,251,235,.88));
+ border:1px solid #fdba74;color:#7c2d12}
+.aitools{background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(238,244,251,.62));
+ border:1.5px dashed #93a9c4;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.editpanel{border:2px solid rgba(245,158,11,.75);
+ background:linear-gradient(180deg,rgba(255,251,235,.94),rgba(255,255,255,.88))}
+.editpanel h3{color:#9a3412}
+.result,.compare,.editstatus,.fillbox{background:linear-gradient(180deg,rgba(220,252,231,.92),rgba(240,253,244,.85));
+ border:1px solid #86efac;color:#14532d}
+.result strong,.editedbadge{color:#15803d}
+.editstatus{color:#166534}
+.fields input,.fields select,.fields textarea,.editfields input,.paraminputwrap{
+ background:rgba(255,255,255,.9);border:1.5px solid #b9cbe0;color:var(--text);
+ box-shadow:inset 0 1px 0 #fff,0 3px 10px rgba(10,31,61,.06)}
+.fields input:focus,.fields select:focus,.fields textarea:focus,.editfields input:focus{
+ border-color:var(--spark);box-shadow:0 0 0 4px rgba(255,138,0,.18)}
+.fields label,.editfields label{color:var(--navy)}
+.scanwrap{border:3px solid rgba(255,255,255,.9);outline:1px solid rgba(91,113,140,.6);
+ box-shadow:0 24px 60px rgba(7,24,47,.34);border-radius:18px}
+canvas.stage{border:2px solid rgba(255,255,255,.9);outline:1px solid rgba(160,182,208,.6);
+ box-shadow:0 18px 44px rgba(10,31,61,.18);border-radius:16px}
+.overlaywrap{border:2px solid rgba(255,255,255,.9);outline:1px solid rgba(160,182,208,.6);
+ box-shadow:0 18px 44px rgba(10,31,61,.2);border-radius:16px}
+#gl{border:2px solid rgba(255,255,255,.9);outline:1px solid rgba(91,113,140,.55);
+ background:linear-gradient(180deg,#16345e,#07182f);box-shadow:0 18px 44px rgba(7,24,47,.3);border-radius:16px}
+.designcard{background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(246,250,255,.86));
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+ border:1px solid rgba(255,255,255,.95);outline:1px solid rgba(160,182,208,.5);
+ box-shadow:0 10px 28px rgba(10,31,61,.12);color:var(--text)}
+.designcard:hover{border-color:#f3b26b;box-shadow:0 16px 38px rgba(234,88,12,.18)}
+.designcard.sel{border-color:#d92f2f;outline:2px solid rgba(217,47,47,.5)}
+.designcard svg{background:linear-gradient(180deg,#e8f1fb,#cfdeef)}
+.designcard h3{color:var(--navy)}
+.designcard .starbadge{background:rgba(7,24,47,.85);color:#ffd9a8;border-color:rgba(255,176,71,.8)}
+.genresults .genprice,.estimate{color:#c2410c}
+.paramchip strong{color:#c2410c}.paramchip.sel strong{color:#231300}
+.parameditor{background:linear-gradient(180deg,rgba(240,253,244,.94),rgba(255,255,255,.88));
+ border:1.5px solid rgba(34,197,94,.6);box-shadow:0 12px 30px rgba(10,31,61,.14)}
+.parameditorlabel{color:#166534}
+.paramstep{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(232,239,248,.75));color:var(--navy);
+ border:1px solid #b9cbe0}
+.paramoption.sel,.smallbtn.sel{background:linear-gradient(180deg,rgba(134,239,172,.95),rgba(74,222,128,.9));color:#052e16}
+.dimbar span{background:rgba(255,255,255,.85);border:1px solid #b9cbe0;color:var(--navy)}
+.selectedrow{background:rgba(255,255,255,.85);border:1px solid #cfdcec;color:var(--text)}
+.wizard-nav{background:linear-gradient(transparent,rgba(238,244,251,.94) 30%);
+ -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:18px 18px 0 0}
+.toggle{color:var(--navy)}
+input[type=range]{accent-color:#ea580c}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .panel,.designcard{background:#fff}
+ .stepbtn,.modebtn,.scenechip,.edittypebtn,.edititem,.typebtn,.smallbtn,.paramchip,.paramoption,.dimchip,.swatch,.bigbtn.alt{background:#eef3fa}
+ .steps{background:#fff}.wizard-nav{background:#eef2f7}}
+@media(prefers-reduced-motion:reduce){.bigbtn,.designcard,.paramchip{transition:none}}
