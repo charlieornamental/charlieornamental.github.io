@@ -134,8 +134,7 @@ if(estService){
   function estimate(){
     const opt=estService.selectedOptions[0];
     const price=parseFloat(opt.dataset.price),unit=opt.dataset.unit;
-    let qty=parseFloat(estQty.value)||0,note="demo, non-binding";
-    if(estService.value==="Welding Repair"&&qty>0&&qty<2){qty=2;note="2-hour minimum applied · demo, non-binding";}
+    let qty=parseFloat(estQty.value)||0,note="starting price estimate · final after site visit";
     estUnit.textContent=unit;
     estTotal.textContent=money0(price*qty);
     estNote.textContent="("+qty+" "+unit+" × "+money0(price)+" — "+note+")";

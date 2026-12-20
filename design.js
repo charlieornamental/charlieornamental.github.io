@@ -7,25 +7,39 @@ var $=function(id){return document.getElementById(id)};
 var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 var DESIGNS=[
- {id:'picket-rail',name:'Classic Picket Railing',kind:'picket',price:85,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-18.jpg'},
- {id:'horiz-rail',name:'Horizontal Rail Railing',kind:'horizontal',price:85,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-17.jpg'},
- {id:'scroll-rail',name:'Ornamental Scroll Railing',kind:'scroll',price:85,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-25.jpg'},
- {id:'cable-rail',name:'Cable Railing',kind:'cable',price:85,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-11.jpg'},
- {id:'picket-fence',name:'Picket Fence',kind:'fence',price:65,unit:'ft',blurb:'48 / 72 in high · per linear ft · Price after scan estimate',photo:'images/google-work-6.jpg'},
- {id:'walk-gate',name:'Walk Gate',kind:'gate',price:950,unit:'each',blurb:'48 in wide standard · Price after scan estimate',photo:'images/google-work-2.jpg'},
- {id:'drive-gate',name:'Driveway Gate',kind:'drivegate',price:2800,unit:'each',blurb:'12 ft wide standard · Price after scan estimate',photo:'images/angi-work-7.jpg'},
- {id:'window-guard',name:'Window Guard',kind:'window',price:350,unit:'each',blurb:'36 × 48 in standard · Price after scan estimate',photo:'images/google-work-5.jpg'},
- {id:'security-door',name:'Security Door',kind:'door',price:1250,unit:'each',blurb:'36 × 80 in standard · Price after scan estimate',photo:'images/google-work-3.jpg'},
- {id:'stair-rail',name:'Stair Handrail',kind:'stair',price:75,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-20.jpg'},
+ {id:'picket-rail',name:'Classic Picket Railing',kind:'picket',price:175,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-18.jpg'},
+ {id:'horiz-rail',name:'Horizontal Bar Railing',kind:'horizontal',price:175,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-37.jpg'},
+ {id:'scroll-rail',name:'Ornamental Scroll Railing',kind:'scroll',price:175,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-25.jpg'},
+ {id:'cable-rail',name:'Cable Railing',kind:'cable',price:175,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-11.jpg'},
+ {id:'picket-fence',name:'Picket Fence',kind:'fence',price:95,unit:'ft',blurb:'48 / 72 in high · per linear ft · Price after scan estimate',photo:'images/google-work-6.jpg'},
+ {id:'walk-gate',name:'Walk Gate',kind:'gate',price:1250,unit:'each',blurb:'48 in wide standard · Price after scan estimate',photo:'images/google-work-2.jpg'},
+ {id:'drive-gate',name:'Red Ornamental Driveway Gate',kind:'drivegate',price:1250,unit:'each',blurb:'12 ft wide standard · Price after scan estimate',photo:'images/angi-work-7.jpg'},
+ {id:'window-guard',name:'Window Guard',kind:'window',price:375,unit:'each',blurb:'36 × 48 in standard · Price after scan estimate',photo:'images/google-work-5.jpg'},
+ {id:'security-door',name:'White Security Door',kind:'door',price:1250,unit:'each',blurb:'32 / 34 / 36 x 80 in · Price after scan estimate',photo:'images/google-work-3.jpg'},
+ {id:'stair-rail',name:'Wall Handrail',kind:'stair',price:95,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-20.jpg'},
  /* recreated from our own work photos — card thumbnail is the actual job photo */
- {id:'spiral',name:'Spiral Staircase',kind:'spiral',price:4500,unit:'flight',blurb:'60 in diameter standard · Price after scan estimate',photo:'images/c3bb54_0f8b3381fdc043d1a4472123599b1648.jpg',photo2:'images/google-work-4.jpg',star:true},
- {id:'straight-stairs',name:'Straight Metal Staircase',kind:'straight-stairs',price:4500,unit:'flight',blurb:'10 in tread · 7.5 in rise · Price after scan estimate',photo:'images/c3bb54_0be49505f2714e95b052240d05dd8f6c.jpg'},
- {id:'porch-railing',name:'Porch Steps Railing',kind:'porch',price:75,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/c3bb54_b8f4a74627a04440b1852ed224fe1e41.jpg'},
- {id:'steel-frame',name:'Structural Steel Frame / Beams',kind:'frame',price:0,unit:'custom',blurb:'Standard beams · custom size · Price after scan estimate',photo:'images/c3bb54_f57d36edc71d48c5bfd044b9c5d374af.jpg'},
- {id:'custom-fabrication',name:'Custom Fabrication / Welding',kind:'custom',price:0,unit:'custom',blurb:'Built to your size · Price after scan estimate',photo:'images/c3bb54_18bbc46ff2eb409e941c514c28a29c64.jpg'},
+ {id:'spiral',name:'Spiral Staircase',kind:'spiral',price:725,unit:'height-ft',blurb:'72 in (6 ft) diameter standard · per ft of height · Price after scan estimate',photo:'images/c3bb54_0f8b3381fdc043d1a4472123599b1648.jpg',photo2:'images/google-work-4.jpg',star:true},
+ {id:'straight-stairs',name:'Straight Metal Staircase',kind:'straight-stairs',price:850,unit:'height-ft',blurb:'Steps + platform + rails · per ft of height · Price after scan estimate',photo:'images/c3bb54_0be49505f2714e95b052240d05dd8f6c.jpg'},
+ {id:'porch-railing',name:'Porch Steps Railing',kind:'porch',price:95,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/c3bb54_b8f4a74627a04440b1852ed224fe1e41.jpg'},
+ {id:'steel-frame',name:'Structural Steel Frame',kind:'frame',price:0,unit:'custom',blurb:'Standard beams · custom size · Price after scan estimate',photo:'images/c3bb54_f57d36edc71d48c5bfd044b9c5d374af.jpg'},
+ {id:'custom-fabrication',name:'Custom Fabrication & Welding',kind:'custom',price:175,unit:'hour',blurb:'Welding repairs from $175/hr · Price after scan estimate',photo:'images/angi-work-29.jpg'},
+ {id:'juliet-balcony',name:'Juliet Balcony Railing',kind:'picket',price:175,unit:'ft',blurb:'36 in high · custom width · Price after scan estimate',photo:'images/angi-work-44.jpg'},
+ {id:'front-steps-railing',name:'Front Steps Railing',kind:'porch',price:95,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-15.jpg'},
+ {id:'ramp-railing',name:'Ramp Railing',kind:'picket',price:175,unit:'ft',blurb:'36 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-28.jpg'},
+ {id:'circle-fence',name:'Circle-Design Fence',kind:'scroll',price:95,unit:'ft',blurb:'48 / 72 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-41.jpg'},
+ {id:'arched-fence',name:'Arched Fence & Railing',kind:'scroll',price:95,unit:'ft',blurb:'48 in high · per linear ft · Price after scan estimate',photo:'images/angi-work-42.jpg'},
+ {id:'solid-double-gate',name:'Solid Double Gate',kind:'drivegate',price:1250,unit:'each',blurb:'12 ft wide standard · Price after scan estimate',photo:'images/angi-work-13.jpg'},
+ {id:'wood-steel-gate',name:'Wood & Steel Double Gate',kind:'drivegate',price:1250,unit:'each',blurb:'10-12 ft wide standard · Price after scan estimate',photo:'images/angi-work-40.jpg'},
+ {id:'ornate-security-door',name:'Ornate Security Door',kind:'door',price:1250,unit:'each',blurb:'36 x 80 in standard · Price after scan estimate',photo:'images/angi-work-4.jpg'},
+ {id:'bronze-security-door',name:'Bronze Security Door',kind:'door',price:1250,unit:'each',blurb:'36 x 80 in standard · Price after scan estimate',photo:'images/angi-work-14.jpg'},
+ {id:'double-security-door',name:'Double Security Door',kind:'door',price:1250,unit:'each',blurb:'60 / 72 x 80 in · Price after scan estimate',photo:'images/angi-work-3.jpg'},
+ {id:'basement-window-grate',name:'Basement Window Grate',kind:'window',price:375,unit:'each',blurb:'36 x 24 in standard · Price after scan estimate',photo:'images/angi-work-10.jpg'},
+ {id:'window-well-grate',name:'Window-Well Grate',kind:'window',price:375,unit:'each',blurb:'Custom well size · Price after scan estimate',photo:'images/angi-work-24.jpg'},
+ {id:'exterior-staircase',name:'Exterior Metal Staircase',kind:'straight-stairs',price:850,unit:'height-ft',blurb:'10 in tread · 7.5 in rise · Price after scan estimate',photo:'images/google-work-7.jpg'},
+ {id:'structural-beams',name:'Structural Steel Beams',kind:'frame',price:0,unit:'custom',blurb:'12 in beam standard · Price after scan estimate',photo:'images/c3bb54_18bbc46ff2eb409e941c514c28a29c64.jpg'},
  {id:'garage-door',name:'Garage Door',kind:'garage',price:0,unit:'custom',blurb:'96 × 84 in standard · Price after scan estimate',photo:'images/icons/icon-garage-door.jpg'}
 ];
-var DESIGN_ICON={'picket-rail':'picket-rail','horiz-rail':'horiz-rail','scroll-rail':'scroll-rail','cable-rail':'cable-rail','picket-fence':'fence','walk-gate':'walk-gate','drive-gate':'drive-gate','window-guard':'window-guard','security-door':'security-door','stair-rail':'stair-rail','spiral':'spiral','straight-stairs':'straight-stairs','porch-railing':'porch-railing','steel-frame':'beams','custom-fabrication':'custom','garage-door':'garage-door'};
+var DESIGN_ICON={'picket-rail':'picket-rail','horiz-rail':'horiz-rail','scroll-rail':'scroll-rail','cable-rail':'cable-rail','picket-fence':'fence','walk-gate':'walk-gate','drive-gate':'drive-gate','window-guard':'window-guard','security-door':'security-door','stair-rail':'stair-rail','spiral':'spiral','straight-stairs':'straight-stairs','porch-railing':'porch-railing','steel-frame':'beams','custom-fabrication':'custom','garage-door':'garage-door','juliet-balcony':'picket-rail','front-steps-railing':'porch-railing','ramp-railing':'picket-rail','circle-fence':'scroll-rail','arched-fence':'scroll-rail','solid-double-gate':'drive-gate','wood-steel-gate':'drive-gate','ornate-security-door':'security-door','bronze-security-door':'security-door','double-security-door':'security-door','basement-window-grate':'window-guard','window-well-grate':'window-guard','exterior-staircase':'straight-stairs','structural-beams':'beams'};
 function iconImg(name,alt,cls){return '<img class="iconimg '+(cls||'')+'" src="images/icons/icon-'+name+'.jpg" alt="'+alt+'" loading="lazy" decoding="async">'}
 
 /* Short labels and messages. symbolOnly() formats measurements compactly. */
@@ -47,7 +61,7 @@ var S={
  mode:'cal',pts:{cal:[],width:[],height:[],diag:[]},tapOrder:[],
  design:null,designPicked:false,finish:FINISHES[0],spacing:4,topRail:'flat', /* security door: fill-first default, no assumed rails/stairs */
  widthIn:120,heightIn:42,diagIn:0,measured:false,
- spiralDia:60,spiralHeight:108,spiralRot:270,
+ spiralDia:72,spiralHeight:108,spiralRot:270,
  ocr:[],ocrSel:[],autoBox:null,scene:null,sceneSel:null,sceneQuad:null,sceneAssumption:'',
  fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100,
  editMode:false,addType:null,editType:null,showOtherTypes:true,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:'',nudgeCorner:0,realistic:true,lightCache:null,activeParam:null,dimHits:[],drawMode:false,freehand:null,tapeAuto:null
@@ -60,12 +74,23 @@ function fmtIn(inches){
  return ft+' ft '+(inn%1?inn.toFixed(2).replace(/0+$/,'').replace(/\.$/,''):inn)+' in';
 }
 function money(n){return '$'+Math.round(n).toLocaleString('en-US')}
-function estimate(){
- var d=S.design;if(!d)return 0;var wFt=S.widthIn/12;
- if(d.unit==='custom')return 0;
- if(d.kind==='spiral')return d.price*Math.max(1,S.spiralHeight/108)*(S.spiralDia>60?1.15:1);
- if(d.unit==='ft')return d.price*Math.max(wFt,0);
+/* Mr. Charles pricing: fence by height (~4ft $95/ft, ~6ft $125/ft),
+   stairs per foot of HEIGHT (spiral $725, straight $850). */
+function designUnitPrice(d,heightIn){
+ if(!d)return 0;
+ if(d.kind==='fence'||d.id==='circle-fence'||d.id==='arched-fence')
+   return (heightIn||48)>60?125:95;
  return d.price;
+}
+function designEstimate(d,widthIn,heightIn,spiralHeightIn,spiralDiaIn){
+ if(!d||d.unit==='custom')return 0;
+ if(d.kind==='spiral')return d.price*Math.max(spiralHeightIn||heightIn||108,0)/12*((spiralDiaIn||72)>72?1.15:1);
+ if(d.unit==='height-ft')return d.price*Math.max(heightIn||0,0)/12;
+ if(d.unit==='ft')return designUnitPrice(d,heightIn)*Math.max(widthIn||0,0)/12;
+ return d.price;
+}
+function estimate(){
+ return designEstimate(S.design,S.widthIn,S.heightIn,S.spiralHeight,S.spiralDia);
 }
 function estimateText(){
  if(!S.design)return 'Pick one design';
@@ -210,7 +235,7 @@ function selectedObjectsSummary(){
  var fillLine=(el.type==='open-space'||el.type==='opening'||el.openState)?
   (el.fillChoice?('Fill open space with '+el.fillChoice+' — opening size '):'Pick door or window fill — opening size '):'';
  return '\nSelected object: '+el.label+' — '+fillLine+(d?d.name+' — ':'')+fmtIn(elW(el))+' wide x '+fmtIn(elH(el))+' high'+
-  (el.type==='stairs'?(', '+elSteps(el)+' steps'):'')+(d?(' — '+(d.unit==='custom'?'custom quote':money(est)+' demo estimate')):' — Pick one design');
+  (el.type==='stairs'?(', '+elSteps(el)+' steps'):'')+(d?(' — '+(d.unit==='custom'?'custom quote':money(est)+' starting estimate')):' — Pick one design');
 }
 function summaryText(){
  return (S.design?S.design.name:'Pick one design')+' · '+S.finish.name+' · '+S.spacing+' in spacing · top rail: '+S.topRail+
@@ -226,7 +251,7 @@ function summaryText(){
   (S.measureNote?('\nYour edited measurements: '+S.measureNote):'')+
   (S.design&&S.design.kind==='spiral'?('\nSpiral options: '+S.spiralDia+' in diameter · '+fmtIn(S.spiralHeight)+' floor-to-floor · '+S.spiralRot+' degree turn'):'')+
   (!S.design?'\nPick one design — price after scan estimate.':S.design.unit==='custom'?'\nCustom quote — final price after site visit.':
-   '\nDemo estimate (non-binding): '+money(estimate())+' — final quote after site visit.')+selectedObjectsSummary();
+   '\nStarting estimate: '+money(estimate())+' — final quote after site visit.')+selectedObjectsSummary();
 }
 
 /* ---------- wizard ---------- */
@@ -3040,9 +3065,7 @@ var GEN_STYLE={
 };
 function finishByName(n){for(var i=0;i<FINISHES.length;i++)if(FINISHES[i].name===n)return FINISHES[i];return FINISHES[0]}
 function variantEstimate(d){
- if(d.unit==='custom')return 0;
- if(d.kind==='spiral')return d.price*Math.max(1,S.spiralHeight/108)*(S.spiralDia>60?1.15:1);
- return d.unit==='ft'?d.price*Math.max(S.widthIn/12,0):d.price;
+ return designEstimate(d,S.widthIn,S.heightIn,S.spiralHeight,S.spiralDia);
 }
 $('genBtn').addEventListener('click',function(){
  var use=$('genUse').value,style=$('genStyle').value;
@@ -4326,9 +4349,7 @@ function designForElement(el){
  return designById(id);
 }
 function estimateForElement(el){
- var d=designForElement(el);if(d.unit==='custom')return 0;
- if(d.kind==='spiral')return d.price*Math.max(1,(elH(el)||108)/108)*((elW(el)||60)>60?1.15:1);
- return d.unit==='ft'?d.price*Math.max(elW(el)/12,0):d.price;
+ return designEstimate(designForElement(el),elW(el),elH(el),elH(el),elW(el));
 }
 function selectedIndices(){
  return (S.scene&&S.sceneSel!=null&&S.scene.elements[S.sceneSel])?[S.sceneSel]:[];
