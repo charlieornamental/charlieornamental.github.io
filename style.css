@@ -591,3 +591,8 @@ footer::before{top:-10px;transform:scaleY(-1)}
  to{background-position:20px -100px,90px -110px,50px -40px}}
 @media(prefers-reduced-motion:reduce){
  header::after,footer::before,.hero::before{animation:none!important;opacity:.45}}
+
+/* v74 actual-work photo icon buttons */
+.iconimg{width:52px;height:52px}
+.filterchip .iconimg{width:52px;height:52px}
+.filterchip .symlab{display:block}
