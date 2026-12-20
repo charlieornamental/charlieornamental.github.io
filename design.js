@@ -440,6 +440,180 @@ function freehandAutoCorrect(rawPts,aspect){
  return{shape:shape,quad:quad2,angle:topSlope,closed:closed,aspect:isoW/Math.max(isoH,0.01)};
 }
 /*FREEHAND-PURE-END*/
+/* Selected item determines the shape the trace auto-corrects into. */
+/*FRAME-PURE-START*/
+function shapeForType(type){
+ if(type==='spiral')return 'ellipse';
+ if(type==='stairs'||type==='rail')return 'sloped';
+ if(type==='beam')return 'thin';
+ return 'rectangle'; /* door, window, guard, garage, opening, gate, fence */
+}
+function rectangleFromTrace(rawPts,aspect){
+ /* Fit one straight line to each side of the trace (points near that
+    side of the bounding box), then intersect the lines: a clean
+    rectangle, perspective slant kept, finger jitter removed. */
+ aspect=aspect>0?aspect:1;
+ if(!rawPts||rawPts.length<4)return null;
+ var pts=rawPts.map(function(p){return{x:p.x*aspect,y:p.y}});
+ var xs=pts.map(function(p){return p.x}),ys=pts.map(function(p){return p.y});
+ function pct(a,q){var b=a.slice().sort(function(u,v){return u-v});
+  return b[Math.max(0,Math.min(b.length-1,Math.round(q*(b.length-1))))]}
+ var x0=pct(xs,0.02),x1=pct(xs,0.98),y0=pct(ys,0.02),y1=pct(ys,0.98);
+ var bw=Math.max(0.01,x1-x0),bh=Math.max(0.01,y1-y0);
+ function fitV(sideX){ /* x = a*y+b from points near a vertical side */
+  var sel=pts.filter(function(p){return Math.abs(p.x-sideX)<bw*0.20&&p.y>y0+bh*0.08&&p.y<y1-bh*0.08});
+  if(sel.length<3)return{a:0,b:sideX};
+  var n=sel.length,sy=0,sx=0,syy=0,sxy=0;
+  sel.forEach(function(p){sy+=p.y;sx+=p.x;syy+=p.y*p.y;sxy+=p.y*p.x});
+  var den=n*syy-sy*sy;if(Math.abs(den)<1e-9)return{a:0,b:sx/n};
+  var a=(n*sxy-sy*sx)/den;a=Math.max(-0.6,Math.min(0.6,a));
+  return{a:a,b:(sx-a*sy)/n};
+ }
+ function fitH(sideY){ /* y = a*x+b from points near a horizontal side */
+  var sel=pts.filter(function(p){return Math.abs(p.y-sideY)<bh*0.20&&p.x>x0+bw*0.08&&p.x<x1-bw*0.08});
+  if(sel.length<3)return{a:0,b:sideY};
+  var n=sel.length,sx=0,sy=0,sxx=0,sxy=0;
+  sel.forEach(function(p){sx+=p.x;sy+=p.y;sxx+=p.x*p.x;sxy+=p.x*p.y});
+  var den=n*sxx-sx*sx;if(Math.abs(den)<1e-9)return{a:0,b:sy/n};
+  var a=(n*sxy-sx*sy)/den;a=Math.max(-0.6,Math.min(0.6,a));
+  return{a:a,b:(sy-a*sx)/n};
+ }
+ var L=fitV(x0),R=fitV(x1),T=fitH(y0),B=fitH(y1);
+ function corner(v,h){ /* intersect x=v.a*y+v.b with y=h.a*x+h.b */
+  var den=1-v.a*h.a;if(Math.abs(den)<0.2)return{x:v.b,y:h.b};
+  var y=(h.a*v.b+h.b)/den;return{x:v.a*y+v.b,y:y};
+ }
+ var q=[corner(L,T),corner(R,T),corner(R,B),corner(L,B)];
+ return q.map(function(p){
+  return{x:Math.max(0.003,Math.min(0.997,p.x/aspect)),
+         y:Math.max(0.003,Math.min(0.997,p.y))};
+ });
+}
+function findFrameQuad(gx,gy,W,H,box){
+ /* Search a band around each traced side for the strongest frame edge
+    (projection of edge energy along the side, distance-penalised).
+    Each side is searched in two halves so perspective slant is kept.
+    box/quad are normalised; gx/gy are Sobel magnitude arrays. */
+ var bx0=box.x0*W,bx1=box.x1*W,by0=box.y0*H,by1=box.y1*H;
+ var bw=Math.max(8,bx1-bx0),bh=Math.max(8,by1-by0);
+ var bandX=Math.max(6,bw*0.16),bandY=Math.max(6,bh*0.16);
+ function bestV(cx,ya,yb){
+  var best=cx,bestScore=-1;
+  for(var x=Math.max(1,Math.round(cx-bandX));x<=Math.min(W-2,Math.round(cx+bandX));x++){
+   var sum=0,n=0;
+   for(var y=Math.max(1,Math.round(ya));y<=Math.min(H-2,Math.round(yb));y++){sum+=gx[y*W+x];n++}
+   var score=(n?sum/n:0)/(1+Math.abs(x-cx)/(bandX*1.4));
+   if(score>bestScore){bestScore=score;best=x}
+  }
+  return{pos:best,score:bestScore};
+ }
+ function bestH(cy,xa,xb){
+  var best=cy,bestScore=-1;
+  for(var y=Math.max(1,Math.round(cy-bandY));y<=Math.min(H-2,Math.round(cy+bandY));y++){
+   var sum=0,n=0;
+   for(var x=Math.max(1,Math.round(xa));x<=Math.min(W-2,Math.round(xb));x++){sum+=gy[y*W+x];n++}
+   var score=(n?sum/n:0)/(1+Math.abs(y-cy)/(bandY*1.4));
+   if(score>bestScore){bestScore=score;best=y}
+  }
+  return{pos:best,score:bestScore};
+ }
+ var insetY=bh*0.10,insetX=bw*0.10,midY=(by0+by1)/2,midX=(bx0+bx1)/2;
+ var lT=bestV(bx0,by0+insetY,midY),lB=bestV(bx0,midY,by1-insetY);
+ var rT=bestV(bx1,by0+insetY,midY),rB=bestV(bx1,midY,by1-insetY);
+ var tL=bestH(by0,bx0+insetX,midX),tR=bestH(by0,midX,bx1-insetX);
+ var bL=bestH(by1,bx0+insetX,midX),bR=bestH(by1,midX,bx1-insetX);
+ /* side line through its two half positions, evaluated at a y */
+ function sideX(top,bot,y){
+  var yT=(by0+insetY+midY)/2,yB=(midY+by1-insetY)/2;
+  if(Math.abs(yB-yT)<1)return top.pos;
+  return top.pos+(bot.pos-top.pos)*(y-yT)/(yB-yT);
+ }
+ function sideY(left,right,x){
+  var xL=(bx0+insetX+midX)/2,xR=(midX+bx1-insetX)/2;
+  if(Math.abs(xR-xL)<1)return left.pos;
+  return left.pos+(right.pos-left.pos)*(x-xL)/(xR-xL);
+ }
+ var quad=[
+  {x:sideX(lT,lB,tL.pos)/W,y:tL.pos/H},
+  {x:sideX(rT,rB,tR.pos)/W,y:tR.pos/H},
+  {x:sideX(rT,rB,bR.pos)/W,y:bR.pos/H},
+  {x:sideX(lT,lB,bL.pos)/W,y:bL.pos/H}];
+ var scores=[lT.score,lB.score,rT.score,rB.score,tL.score,tR.score,bL.score,bR.score];
+ var mean=scores.reduce(function(a,b){return a+b},0)/scores.length;
+ /* sanity: snapped size must stay close to the traced size */
+ var nw=(quad[1].x-quad[0].x+quad[2].x-quad[3].x)/2*W;
+ var nh=(quad[3].y-quad[0].y+quad[2].y-quad[1].y)/2*H;
+ var ok=nw>bw*0.62&&nw<bw*1.45&&nh>bh*0.62&&nh<bh*1.45&&mean>6;
+ return{quad:quad,score:mean,ok:ok,
+        sides:{left:(lT.pos+lB.pos)/2/W,right:(rT.pos+rB.pos)/2/W,
+               top:(tL.pos+tR.pos)/2/H,bottom:(bL.pos+bR.pos)/2/H}};
+}
+function standardItemMeasure(std,wPx,hPx){
+ /* Weak references: selected item's standard size, scaled by the
+    traced rectangle's aspect (geometric fit, aspect preserved). */
+ if(!std||!(wPx>0)||!(hPx>0))return null;
+ if(std.w&&std.h){
+  var ppi=Math.sqrt((wPx/std.w)*(hPx/std.h));
+  return{w:wPx/ppi,h:hPx/ppi,ppi:ppi,conf:45,rangePct:16};
+ }
+ if(std.h){var p2=hPx/std.h;return{w:wPx/p2,h:std.h,ppi:p2,conf:42,rangePct:18}}
+ if(std.w){var p3=wPx/std.w;return{w:std.w,h:hPx/p3,ppi:p3,ppi2:p3,conf:42,rangePct:18}}
+ return null;
+}
+/*FRAME-PURE-END*/
+function snapRectangleToFrame(el){
+ /* Browser wrapper: build edge maps, snap rectangle sides to the
+    actual frame edges around the trace. Typed sizes never change. */
+ if(!el||!S.img)return false;
+ var W=480,H=Math.max(120,Math.round(480*S.img.naturalHeight/S.img.naturalWidth));
+ var c=document.createElement('canvas');c.width=W;c.height=H;
+ var x=c.getContext('2d');x.drawImage(S.img,0,0,W,H);
+ var px;try{px=x.getImageData(0,0,W,H).data}catch(e){return false}
+ var gray=new Float32Array(W*H),i;
+ for(i=0;i<W*H;i++)gray[i]=0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2];
+ var gx=new Float32Array(W*H),gy=new Float32Array(W*H);
+ for(var yy=1;yy<H-1;yy++)for(var xx=1;xx<W-1;xx++){
+  var p=yy*W+xx;
+  gx[p]=Math.abs(-gray[p-W-1]-2*gray[p-1]-gray[p+W-1]+gray[p-W+1]+2*gray[p+1]+gray[p+W+1]);
+  gy[p]=Math.abs(-gray[p-W-1]-2*gray[p-W]-gray[p-W+1]+gray[p+W-1]+2*gray[p+W]+gray[p+W+1]);
+ }
+ var res=findFrameQuad(gx,gy,W,H,el.box);
+ el.frameScore=Math.round(res.score);
+ if(!res.ok)return false;
+ el.quad=res.quad.map(function(pt){
+  return{x:clamp(pt.x,0.003,0.997),y:clamp(pt.y,0.003,0.997)}});
+ el.box={x0:Math.min(el.quad[0].x,el.quad[3].x),y0:Math.min(el.quad[0].y,el.quad[1].y),
+         x1:Math.max(el.quad[1].x,el.quad[2].x),y1:Math.max(el.quad[2].y,el.quad[3].y)};
+ el.snapped=true;el.frameSnapped=true;
+ return true;
+}
+function reshapeTracedElement(el,type){
+ /* Same traced area, new selected item: re-shape + re-measure. */
+ if(!el)return el;
+ var aspect=S.img?S.img.naturalWidth/Math.max(1,S.img.naturalHeight):1;
+ var pts=(el.tracePts&&el.tracePts.length>=4)?el.tracePts:el.quad;
+ var want=shapeForType(type);
+ if(want==='rectangle'){
+  var q=rectangleFromTrace(pts,aspect);
+  if(q)el.quad=q;
+  el.shape='rectangle';
+ }else if(want==='ellipse'){
+  var xs=pts.map(function(p){return p.x}),ys=pts.map(function(p){return p.y});
+  var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs);
+  var y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+  el.quad=[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}];
+  el.shape='ellipse';
+ }else{
+  var res=freehandAutoCorrect(pts,aspect);
+  if(res){el.quad=res.quad;el.shape=res.shape;el.angle=Math.round(res.angle||el.angle||35)}
+ }
+ el.box={x0:Math.min(el.quad[0].x,el.quad[3].x),y0:Math.min(el.quad[0].y,el.quad[1].y),
+         x1:Math.max(el.quad[1].x,el.quad[2].x),y1:Math.max(el.quad[2].y,el.quad[3].y)};
+ if(el.shape==='rectangle')snapRectangleToFrame(el);
+ el.autoW=null;el.autoH=null; /* re-measure for the new item; typed wins */
+ return el;
+}
+
 function freehandSuggestType(res,quad){
  /* overlap with an auto-detected element wins (detector already looked) */
  var box={x0:Math.min(quad[0].x,quad[3].x),y0:Math.min(quad[0].y,quad[1].y),
@@ -503,13 +677,24 @@ function finishFreehand(points){
  var aspect=S.img.naturalWidth/Math.max(1,S.img.naturalHeight);
  var res=freehandAutoCorrect(points,aspect);
  if(!res){drawMeasure();return}
- var quad=res.quad;
- var type=freehandSuggestType(res,quad);
+ /* picture -> draw area -> AI finds the measurement: the selected
+    item (category underneath) decides shape + measurement model;
+    with none picked, the trace + photo suggest the item. */
+ var type=(S.editType&&PRIMARY_TYPES.indexOf(S.editType)>=0)?S.editType
+          :freehandSuggestType(res,res.quad);
+ var quad=res.quad,shape=res.shape;
+ if(shapeForType(type)==='rectangle'){
+  quad=rectangleFromTrace(points,aspect)||quad;shape='rectangle';
+ }else if(shapeForType(type)==='ellipse'){shape='ellipse'}
  if(!S.scene)S.scene={elements:[],floorY:0.82,floorConf:0};
  pushSceneUndo();
+ /* one object per photo: a new trace replaces the old traced object */
+ S.scene.elements=S.scene.elements.filter(function(e){return !e.freehand});
  var el={id:'freehand-'+Date.now()+'-'+Math.round(Math.random()*1e6),
   type:type,label:TYPE_SINGULAR[type],conf:90,added:true,edited:true,freehand:true,
-  shape:res.shape,quad:quad,
+  shape:shape,quad:quad,
+  tracePts:points.filter(function(p,i){return i%2===0||i===points.length-1})
+                 .map(function(p){return{x:p.x,y:p.y}}),
   box:{x0:Math.min(quad[0].x,quad[3].x),y0:Math.min(quad[0].y,quad[1].y),
        x1:Math.max(quad[1].x,quad[2].x),y1:Math.max(quad[2].y,quad[3].y)}};
  if(type==='open-space'||type==='opening'){
@@ -522,7 +707,8 @@ function finishFreehand(points){
   el.angle=Math.round(res.angle||35);
   el.slopeLine=[{x:quad[3].x,y:quad[3].y},{x:quad[1].x,y:quad[1].y}];
  }
- if(res.shape==='quad'||res.shape==='trapezoid')snapQuadToEdges(el);
+ if(shape==='rectangle')snapRectangleToFrame(el);
+ else if(res.shape==='quad'||res.shape==='trapezoid')snapQuadToEdges(el);
  S.scene.elements.push(el);
  prepareSceneElements();renumberScene();estimateFromSurroundings(el);
  S.addType=null;S.editType=type;
@@ -3315,6 +3501,31 @@ function selectionStatusText(){
 }
 function setEditType(t,announce){
  if(TYPE_ORDER.indexOf(t)<0)return;
+ /* Category underneath changes the item for the same traced area:
+    re-shape (door = rectangle) and re-measure that one object. */
+ var traced=selectedEl();
+ if(traced&&traced.freehand&&traced.type!==t){
+  pushSceneUndo();
+  S.addType=null;S.editDrag=null;S.editType=t;
+  traced.type=t;traced.label=TYPE_SINGULAR[t];
+  if(t==='open-space'||t==='opening'){
+   traced.baseLabel='Empty Opening — fits a door/window';
+   traced.openState='empty-opening';traced.needsFill=true;
+  }else{traced.baseLabel=null;traced.openState=null;traced.needsFill=false}
+  if(t==='stairs'||t==='spiral'){
+   traced.subtype=t==='spiral'?'spiral':'porch';
+   traced.stepCount=traced.stepCount||(t==='spiral'?12:6);
+   traced.autoSteps=traced.stepCount;
+  }
+  reshapeTracedElement(traced,t);
+  prepareSceneElements();renumberScene();estimateFromSurroundings(traced);
+  S.sceneSel=S.scene.elements.indexOf(traced);
+  applyEditedToPlacement(traced,false);
+  renderSceneChips();renderEditPanel();drawMeasure();renderParamControls(false);
+  if(announce!==false)
+   editMsg(traced.label+' ✏️ '+fmtIn(elW(traced))+' × '+fmtIn(elH(traced)));
+  return;
+ }
  S.addType=null;S.editDrag=null;S.editType=t;
  S.sceneSel=firstIndexOfType(t); /* switching replaces the previous selection */
  renderSceneChips();renderEditPanel();drawMeasure();renderParamControls(false);
@@ -3491,14 +3702,43 @@ function estimateFromSurroundings(el){
  if(!el||!S.img)return null;
  var refs=surroundingReferences(el);
  var cy=(el.box.y0+el.box.y1)/2;
- var cx=combineReferences(refs.x,cy),cyv=combineReferences(refs.y,cy);
- if(!cx&&!cyv)return null;
- if(!cx)cx=cyv;if(!cyv)cyv=cx;
  var wPx=pxDist(el.quad[0],el.quad[1]),hPx=pxDist(el.quad[0],el.quad[3]);
+ /* Selected item itself is a labelled reference (e.g. door 36x80):
+    low weight, so tape/brick/neighbours around the drawing outvote
+    it, but a traced door still measures when surroundings are weak. */
+ var std=STANDARD_SIZES[el.type];
+ var doorW=(el.type==='door')?(parseFloat(($('doorAssumeIn')||{}).value)||36):null;
+ if(std){
+  if(std.w)refs.x.push({ppi:wPx/(doorW||std.w),conf:38,y:cy,sym:std.sym});
+  if(std.h)refs.y.push({ppi:hPx/std.h,conf:38,y:cy,sym:std.sym});
+ }
+ var cx=combineReferences(refs.x,cy),cyv=combineReferences(refs.y,cy);
+ if(!cx&&!cyv){
+  var sm=standardItemMeasure(std,wPx,hPx);
+  if(!sm)return null;
+  if(!(el.userW>0))el.autoW=Math.max(4,sm.w);
+  if(!(el.userH>0))el.autoH=Math.max(4,sm.h);
+  el.measureConf=sm.conf;el.measureRange=sm.rangePct;
+  el.measureRefs=(std?std.sym:'')+'~';el.measureCount=1;
+  return el;
+ }
+ if(!cx)cx=cyv;if(!cyv)cyv=cx;
  if(!(el.userW>0))el.autoW=Math.max(4,wPx/cx.ppi);
  if(!(el.userH>0))el.autoH=Math.max(4,hPx/cyv.ppi);
  el.measureConf=Math.round((cx.conf+cyv.conf)/2);
  el.measureRange=Math.max(cx.rangePct,cyv.rangePct);
+ /* Door aspect cross-check: a real door is about 80/36 = 2.2x taller
+    than wide. If weak references give a far-off shape, blend halfway
+    (in log space, area kept) toward door proportions and widen ±. */
+ if(el.type==='door'&&!(el.userW>0)&&!(el.userH>0)&&el.measureConf<62){
+  var asp=el.autoH/Math.max(1,el.autoW),want=80/(doorW||36);
+  if(asp<want*0.76||asp>want*1.32){
+   var area=el.autoW*el.autoH;
+   var blend=Math.exp((Math.log(asp)+Math.log(want))/2);
+   el.autoW=Math.sqrt(area/blend);el.autoH=el.autoW*blend;
+   el.measureRange=Math.max(el.measureRange,14);
+  }
+ }
  el.measureRefs=(cx.syms.concat(cyv.syms)).filter(function(s,i,a){return a.indexOf(s)===i}).join('');
  el.measureCount=cx.count+cyv.count;
  return el;
