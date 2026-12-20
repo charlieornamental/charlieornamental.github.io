@@ -505,3 +505,36 @@ header nav{gap:2px!important}
 header nav a{padding:5px 8px!important;font-size:.8rem!important;min-height:34px!important}
 .breadcrumb{padding:4px 12px!important;font-size:.75rem!important}
 @media(max-width:760px){header img{width:28px!important;height:28px!important}.brand{font-size:.78rem!important}.brand small{display:none!important}}
+
+/* Excitement layer: sparks, shine, motion (reduced-motion safe) */
+.hero{isolation:isolate}
+#sparkCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:.9}
+.hero-inner,.hero-scroll{position:relative;z-index:1}
+.hero h1{background:linear-gradient(100deg,#fff 30%,#ffd9a8 48%,#fff 62%);background-size:220% 100%;
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+ animation:steelShine 6s ease-in-out infinite}
+@keyframes steelShine{0%,100%{background-position:110% 0}50%{background-position:-10% 0}}
+.trust-stats>div{animation:floaty 5s ease-in-out infinite}
+.trust-stats>div:nth-child(2){animation-delay:.7s}.trust-stats>div:nth-child(3){animation-delay:1.4s}
+.trust-stats>div:nth-child(4){animation-delay:2.1s}.trust-stats>div:nth-child(5){animation-delay:2.8s}
+.card,.workcard,.review{transition:transform .35s cubic-bezier(.2,.8,.25,1.2),box-shadow .35s ease}
+.card:hover,.workcard:hover{transform:translateY(-6px) rotate(-.4deg);box-shadow:0 22px 44px rgba(10,31,61,.28)}
+.card img,.workcard img{transition:transform .6s ease}
+.card:hover img,.workcard:hover img{transform:scale(1.07)}
+.btn{position:relative;overflow:hidden}
+.btn::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);
+ transform:translateX(-130%);transition:transform .7s ease;pointer-events:none}
+.btn:hover::after,.btn:active::after{transform:translateX(130%)}
+.hero .btn:first-of-type{animation:btnPulse 2.6s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 8px 22px rgba(227,59,59,.35)}50%{box-shadow:0 8px 34px rgba(255,138,0,.65)}}
+.reveal{transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.25,1.15)}
+.faq-a{transition:max-height .45s ease,opacity .45s ease}
+#testimonials .reviews-row{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 2px 16px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#testimonials .reviews-row::-webkit-scrollbar{display:none}
+#testimonials .reviews-row .review{flex:0 0 min(340px,86vw);scroll-snap-align:start}
+@media(prefers-reduced-motion:reduce){
+ .hero h1,.trust-stats>div,.hero .btn:first-of-type{animation:none}
+ .card:hover,.workcard:hover{transform:none}
+ .card:hover img,.workcard:hover img{transform:none}
+ #sparkCanvas{display:none}
+}

@@ -478,3 +478,16 @@ input[type=range]{accent-color:#ea580c}
 .wizard-nav{order:4}
 #panel1 .btnrow:first-of-type{margin:4px 0}
 .scanwrap,.stage{margin-top:4px}
+
+/* Easy scrolling: page scrolls over scanner/photo; touch is captured
+   only by explicit box-edit mode, overlay design, and corner pins. */
+html{overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch}
+canvas.stage,.scanwrap,.overlaywrap{touch-action:pan-y}
+#measureCanvas.editing{touch-action:none}
+#overlay,.fitpin{touch-action:none}
+.steps,.modebtns,.scenechips,.edittypegrid{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+
+/* Scanner page: just buttons, no words */
+.symlab,#finishName{display:none!important}
+.swatch{font-size:0}
+.designcard h3,.designcard p:not(.genprice){display:none}
