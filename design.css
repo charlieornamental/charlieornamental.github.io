@@ -560,3 +560,25 @@ canvas.stage.drawing,#photoCanvas.drawing,#measureCanvas.editing{touch-action:no
 .std-ok{color:#137333;font-weight:800}
 .std-warn{color:#ed1c24;font-weight:800}
 .design-features{color:#1b1f4b;background:rgba(255,255,255,.86);border:1px solid #c9cde4;border-radius:14px;padding:12px 15px;line-height:1.55}
+
+/* v85: solid realistic demo + Auto Scan help */
+.autoscanrow{margin:12px 0}
+.autoscanbtn{flex:1 1 100%!important;min-height:60px!important;font-size:1.08rem!important;background:linear-gradient(180deg,#ff3b42,#c40f18)!important;color:#fff!important;border:2px solid #1b1f4b!important;box-shadow:0 12px 28px rgba(237,28,36,.28)}
+#overlay{opacity:1!important}
+.overlayInner{opacity:1!important}
+#overlay svg{opacity:1!important}
+
+/* v85 scrolling: pan-y default; capture touch only draw/edit/pins */
+canvas.stage,.scanwrap,.overlaywrap,#photoCanvas,#measureCanvas,#gl,#overlay{
+ touch-action:pan-y!important;-webkit-overflow-scrolling:touch}
+canvas.stage.drawing,#photoCanvas.drawing,#measureCanvas.editing,.fitpin{
+ touch-action:none!important}
+.steps{top:48px!important;padding:4px!important}
+.wizard-nav{padding-top:6px!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important}
+.panel,.aitools,.editpanel{touch-action:pan-x pan-y}
+@media(max-width:860px){
+ .steps,.panel,.aitools,.editpanel,.bigbtn{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ .panel.active{animation:none}
+ #overlay{will-change:auto}
+}

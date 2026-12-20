@@ -395,7 +395,7 @@ if(hero&&!reduced){
   const spawn=()=>({x:Math.random()*W,y:H*0.55+Math.random()*H*0.45,
     vx:(Math.random()-.5)*1.6,vy:-(0.6+Math.random()*1.8),
     life:1,decay:0.006+Math.random()*0.012,r:0.8+Math.random()*1.9});
-  for(let i=0;i<42;i++){const s=spawn();s.y=Math.random()*H;sparks.push(s)}
+  for(let i=0;i<16;i++){const s=spawn();s.y=Math.random()*H;sparks.push(s)}
   new IntersectionObserver(es=>{running=es[0].isIntersecting}).observe(hero);
   (function loop(){
     requestAnimationFrame(loop);
@@ -406,7 +406,7 @@ if(hero&&!reduced){
       if(s.life<=0||s.y<-6)return spawn();
       ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);
       ctx.fillStyle="rgba(255,"+Math.round(150+80*s.life)+",40,"+(0.85*s.life)+")";
-      ctx.shadowColor="rgba(255,138,0,.9)";ctx.shadowBlur=8;ctx.fill();ctx.shadowBlur=0;
+      ctx.fill();
       return s;
     });
   })();
