@@ -116,3 +116,21 @@ input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
 .designcard.starcard{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(255,179,71,.45)}
 .designcard.starcard.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
 @media(max-width:640px){.designcard .designphoto{height:120px}}
+
+/* editable detection + measurements review */
+.editpanel{border:2.5px solid var(--accent2);background:#171410}
+.editpanel h3{font-size:1.35rem;color:var(--accent2)}
+.editlist{display:grid;gap:10px;margin:12px 0}
+.edititem{min-height:64px;width:100%;text-align:left;padding:14px 16px;border-radius:14px;border:2.5px solid var(--border);background:var(--panel2);color:var(--text);font-weight:900;font-size:1.05rem;cursor:pointer}
+.edititem small{display:block;color:var(--muted);font-weight:700;margin-top:3px}
+.edititem.sel{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(255,179,71,.45)}
+.editedbadge{color:#7ee2a0}
+.editfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.editfields label{font-weight:800;font-size:1rem;display:grid;gap:6px}
+.editfields input{min-height:60px;width:100%;padding:14px;border-radius:12px;border:2px solid var(--border);background:var(--panel2);color:var(--text);font-size:1.25rem;font-weight:800}
+.compare{background:#0f1a12;border:1px solid #275c36;border-radius:12px;padding:14px;font-size:1.05rem;margin:10px 0}
+.typebtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.typebtn{min-height:56px;flex:1 1 110px;padding:12px;border-radius:12px;border:2px solid var(--border);background:var(--panel2);color:var(--text);font-weight:900;font-size:1rem;cursor:pointer}
+.typebtn.sel{background:var(--accent2);color:#1a1206;border-color:var(--accent2)}
+.addrow .bigbtn{flex:1 1 140px}
+@media(max-width:640px){.editfields{grid-template-columns:1fr 1fr}.editfields input{font-size:1.2rem}}

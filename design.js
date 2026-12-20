@@ -37,7 +37,8 @@ var S={
  widthIn:120,heightIn:42,diagIn:0,measured:false,
  spiralDia:60,spiralHeight:108,spiralRot:270,
  ocr:[],ocrSel:[],autoBox:null,scene:null,sceneSel:null,sceneQuad:null,sceneAssumption:'',
- fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100
+ fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100,
+ editMode:false,addType:null,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:''
 };
 function designById(id){for(var i=0;i<DESIGNS.length;i++)if(DESIGNS[i].id===id)return DESIGNS[i];return DESIGNS[0]}
 function fmtIn(inches){
@@ -68,6 +69,7 @@ function summaryText(){
   '\nWidth: '+fmtIn(S.widthIn)+' · Height: '+fmtIn(S.heightIn)+(S.diagIn?(' · Diagonal: '+fmtIn(S.diagIn)):'')+
   '\nPlacement angle: about '+Math.round(placementAngleDeg())+' degrees (auto-fitted to photo)'+
   (S.sceneAssumption?('\n'+S.sceneAssumption):'')+
+  (S.measureNote?('\nYour edited measurements: '+S.measureNote):'')+
   (S.design.kind==='spiral'?('\nSpiral options: '+S.spiralDia+' in diameter · '+fmtIn(S.spiralHeight)+' floor-to-floor · '+S.spiralRot+' degree turn'):'')+
   (S.design.unit==='custom'?'\nCustom quote — final price after site visit.':
    '\nDemo estimate (non-binding): '+money(estimate())+' — final quote after site visit.');
@@ -111,10 +113,10 @@ function setPhoto(img,url){
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  $('scanMsg').textContent='Got it. Now tap Next: Measure — you will tap two points on your tape measure.';
  S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.ocr=[];S.ocrSel=[];S.autoBox=null;
- S.scene=null;S.sceneSel=null;S.sceneQuad=null;S.sceneAssumption='';
+ S.scene=null;S.sceneSel=null;S.sceneQuad=null;S.sceneAssumption='';S.sceneOrig=null;S.sceneUndo=[];S.editMode=false;S.addType=null;S.measureNote='';
  S.fitQuad=null;S.fitManual=false;S.fitDirty=true;
  var ocrR=$('ocrResults');if(ocrR)ocrR.innerHTML='';var aiM=$('aiMsg');if(aiM)aiM.textContent='';
- var sc=$('sceneChips');if(sc)sc.innerHTML='';var sm=$('sceneMsg');if(sm)sm.textContent='';
+ var sc=$('sceneChips');if(sc)sc.innerHTML='';var sm=$('sceneMsg');if(sm)sm.textContent='';if(typeof renderEditPanel==='function')renderEditPanel();
  drawMeasure();renderOverlay();
  /* analyze the photo right away: see door / wall / floor / window / stairs,
     arrange + auto-fit based on what it sees (user can tap another element) */
@@ -251,6 +253,7 @@ function drawMeasure(){
 }
 $('measureCanvas').addEventListener('pointerdown',function(e){
  if(!S.img){$('tapHint').textContent='Scan or upload a photo in Step 1 first.';return}
+ if((S.editMode||S.addType)&&editPointerDown(e)){e.preventDefault();return}
  var r=e.target.getBoundingClientRect();
  var p={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
  if(S.pts[S.mode].length>=2){S.pts[S.mode]=[];S.tapOrder=S.tapOrder.filter(function(m){return m!==S.mode})}
@@ -263,11 +266,14 @@ $('measureCanvas').addEventListener('pointerdown',function(e){
  }
  drawMeasure();buildModel();renderOverlay();
 });
+$('measureCanvas').addEventListener('pointermove',function(e){if(S.editDrag){e.preventDefault();editPointerMove(e)}});
+$('measureCanvas').addEventListener('pointerup',function(e){if(S.editDrag)editPointerUp(e)});
+$('measureCanvas').addEventListener('pointercancel',function(e){if(S.editDrag)editPointerUp(e)});
 $('undoBtn').addEventListener('click',function(){
  var m=S.tapOrder.pop();if(m)S.pts[m].pop();S.fitManual=false;drawMeasure();buildModel();renderOverlay();
 });
 $('clearBtn').addEventListener('click',function(){
- S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];S.sceneQuad=null;S.sceneSel=null;S.sceneAssumption='';S.fitQuad=null;S.fitManual=false;S.fitDirty=true;renderOcrChips();renderSceneChips();drawMeasure();buildModel();renderOverlay();
+ S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];S.sceneQuad=null;S.sceneSel=null;S.sceneAssumption='';S.measureNote='';S.fitQuad=null;S.fitManual=false;S.fitDirty=true;renderOcrChips();renderSceneChips();drawMeasure();buildModel();renderOverlay();
 });
 ['calInches','manWFt','manWIn','manHFt','manHIn'].forEach(function(id){
  $(id).addEventListener('input',function(){if(id!=='calInches')S.fitManual=false;drawMeasure();buildModel();renderOverlay()});
@@ -907,7 +913,7 @@ $('downloadSheet').addEventListener('click',function(){
        });
        x.closePath();x.stroke();x.setLineDash([]);
        x.font='bold 24px Arial';x.textAlign='left';
-       var lab=el.label+' '+el.conf+'%';
+       var lab=el.label+' '+fmtIn(elW(el))+'×'+fmtIn(elH(el))+(el.added?' (added by you)':((el.userW>0||el.userH>0||el.userSteps>0)?' (edited by you)':''));
        var lx=Math.max(box.x+6,rect.x+el.quad[0].x*rect.w);
        var ly=Math.max(box.y+34,rect.y+el.quad[0].y*rect.h-10);
        var tw2=x.measureText(lab).width+20;
@@ -1635,7 +1641,8 @@ function sceneAnalyzePixels(data,W,H){
    var innerVert=rectSum(iGx,x0+w*0.18,y0+3,x1-w*0.18,y1-3)/Math.max(1,w*0.64*h);
    var rbMean=rectSum(iRb,x0+3,y0+3,x1-3,y1-3)/Math.max(1,w*h);
    var rbStd=Math.sqrt(Math.max(0,rectSum(iRbSq,x0+3,y0+3,x1-3,y1-3)/Math.max(1,w*h)-rbMean*rbMean));
-   cands.push({x0:x0,y0:y0,x1:x1,y1:y1,wf:wf,hf:hf,aspect:aspect,bs:bs,
+   var topMean=meanGray(x0+3,y0+3,x1-3,y0+h*0.4),botMean=meanGray(x0+3,y1-h*0.4,x1-3,y1-3);
+   cands.push({x0:x0,y0:y0,x1:x1,y1:y1,wf:wf,hf:hf,aspect:aspect,bs:bs,topBotDiff:Math.abs(topMean-botMean),
      inside:inside,surround:surround,contrast:contrast,tex:texIn,std:stdIn,innerVert:innerVert,rbStd:rbStd,rbMean:rbMean});
   }
  function iou(a,b){
@@ -1649,25 +1656,31 @@ function sceneAnalyzePixels(data,W,H){
    var best=null,bestScore=-1;
    cands.forEach(function(c){
      if(filter&&!filter(c))return;
-     for(var u=0;u<used.length;u++)if(iou(c,used[u])>0.45)return;
+     for(var u=0;u<used.length;u++){
+       var uu=used[u],ix=Math.max(0,Math.min(c.x1,uu.x1)-Math.max(c.x0,uu.x0)),
+           iy=Math.max(0,Math.min(c.y1,uu.y1)-Math.max(c.y0,uu.y0));
+       var contain=(ix*iy)/Math.max(1,Math.min((c.x1-c.x0)*(c.y1-c.y0),(uu.x1-uu.x0)*(uu.y1-uu.y0)));
+       if(iou(c,uu)>0.30||contain>0.45)return;
+     }
      var s=scoreFn(c);
      if(s>bestScore){bestScore=s;best=c}
    });
    return best?{c:best,score:bestScore}:null;
  }
  var usedRects=[];
+ for(var dn=0;dn<3;dn++){
  var doorPick=pickBest(function(c){
    var aspectFit=1-Math.min(1,Math.abs(c.aspect-0.46)/0.34);
    var floorFit=1-Math.min(1,Math.abs(c.y1/H-floorFrac)/0.30);
    var tallFit=sceneClamp(c.hf/0.50,0,1);
    var doorBorder=(c.bs.left+c.bs.right+c.bs.top)/3;
    var doorMin=Math.min(c.bs.left,c.bs.right,c.bs.top);
-   return doorBorder*0.55+doorMin*0.8+aspectFit*46+floorFit*72+tallFit*26-
+   return Math.min(90,doorBorder)*0.55+Math.min(90,doorMin)*0.8+aspectFit*46+floorFit*72+tallFit*26-
      Math.min(30,c.contrast*0.55)+sceneClamp((c.surround-c.inside)/60,-1,1)*34+sceneClamp(c.rbMean/40,-1,1)*20-Math.max(0,c.tex-32)*0.85-
-     Math.max(0,c.std-30)*1.15-Math.max(0,c.innerVert-14)*0.9-
-     Math.max(0,c.rbStd-16)*1.6;
- },function(c){return c.hf>=0.20&&c.wf>=0.07&&c.wf<=0.46&&c.aspect>=0.24&&c.aspect<=0.82&&c.y1/H>0.52},usedRects);
- if(doorPick&&doorPick.score>95){
+     Math.max(0,c.std-24)*2.4-Math.max(0,c.innerVert-14)*0.9-
+     Math.max(0,c.rbStd-16)*1.6-Math.max(0,c.topBotDiff-28)*1.35;
+ },function(c){return c.hf>=0.20&&c.wf>=0.07&&c.wf<=0.46&&c.aspect>=0.24&&c.aspect<=0.82&&c.y1/H>0.52&&c.y1/H>=floorFrac-0.14},usedRects);
+ if(!doorPick||doorPick.score<=(dn===0?95:118))break;
    var dc=doorPick.c;usedRects.push(dc);
    var dConf=Math.round(sceneClamp(42+(doorPick.score-95)*0.30,45,95));
    var dq=quad(dc.x0,dc.y0,dc.x1,dc.y1);
@@ -1678,15 +1691,15 @@ function sceneAnalyzePixels(data,W,H){
      knobSide:rightBlob>=leftBlob?'right':'left',
      where:dc.x0/W<0.34?'on the left':(dc.x1/W>0.66?'on the right':'in the middle')});
  }
- for(var wn=0;wn<2;wn++){
+ for(var wn=0;wn<4;wn++){
    var winPick=pickBest(function(c){
      var bright=sceneClamp((c.inside-c.surround)/70,-0.6,1);
      var aspectFit=1-Math.min(1,Math.abs(Math.log(c.aspect/0.95))/1.1);
-     return c.bs.mean*0.6+c.bs.min*0.9+bright*42+aspectFit*30+
+     return Math.min(90,c.bs.mean)*0.6+Math.min(90,c.bs.min)*0.9+bright*42+aspectFit*30+
        Math.min(26,c.contrast*0.5)-Math.max(0,c.tex-45)*0.6-Math.max(0,c.std-42)*0.8-Math.max(0,c.rbStd-26)*0.9;
    },function(c){return c.hf>=0.13&&c.hf<=0.62&&c.wf>=0.09&&c.wf<=0.55&&
      c.aspect>=0.42&&c.aspect<=2.1&&c.y1/H<floorFrac+0.06},usedRects);
-   if(!winPick||winPick.score<92)break;
+   if(!winPick||winPick.score<92+wn*20)break;
    var wc=winPick.c;usedRects.push(wc);
    var wq=quad(wc.x0,wc.y0,wc.x1,wc.y1);
    elements.push({type:'window',label:'Window',
@@ -1698,7 +1711,7 @@ function sceneAnalyzePixels(data,W,H){
    return c.bs.mean*0.5+c.bs.min*0.7+c.wf*55+c.hf*35;
  },function(c){return c.wf>=0.30&&c.hf>=0.22},usedRects);
  if(openPick&&openPick.score>105){
-   var oc=openPick.c,oq=quad(oc.x0,oc.y0,oc.x1,oc.y1);
+   var oc=openPick.c;usedRects.push(oc);var oq=quad(oc.x0,oc.y0,oc.x1,oc.y1);
    elements.push({type:'opening',label:'Opening',
      conf:Math.round(sceneClamp(40+(openPick.score-105)*0.28,42,92)),
      quad:oq,box:boxOf(oq)});
@@ -1748,10 +1761,51 @@ function sceneAnalyzePixels(data,W,H){
    var sq=[{x:stair.x0/W,y:(sy0-lift)/H},{x:stair.x1/W,y:(sy1-lift)/H},
            {x:stair.x1/W,y:sy1/H},{x:stair.x0/W,y:sy0/H}];
    sq=sq.map(function(p){return{x:sceneClamp(p.x,0.01,0.99),y:sceneClamp(p.y,0.01,0.99)}});
-   elements.push({type:'stairs',label:'Stairs',
+   elements.push({type:'stairs',label:((stair.treads<=6||Math.abs(sy1-sy0)<H*0.38)?'Steps':'Stairs'),subtype:((stair.treads<=6||Math.abs(sy1-sy0)<H*0.38)?'porch':'full'),stepCount:stair.treads,
      conf:Math.round(sceneClamp(40+(stair.score-78)*0.42,45,93)),
      quad:sq,box:boxOf(sq),angle:Math.abs(stair.deg),treads:stair.treads,
      slopeLine:[{x:stair.x0/W,y:sceneClamp(sy0/H,0,1)},{x:stair.x1/W,y:sceneClamp(sy1/H,0,1)}]});
+ }
+ /* porch steps: repeating horizontal tread edges in lower half (short run) */
+ var hasStairEl=elements.some(function(e){return e.type==='stairs'});
+ if(!hasStairEl){
+   var treadRuns=[];
+   for(var py=Math.round(H*0.42);py<Math.round(H*0.97);py+=2){
+     var runStart=-1,gap=0;
+     for(var px3=2;px3<W-2;px3++){
+       var strong=Math.abs(gy[py*W+px3])>95;
+       if(strong){if(runStart<0)runStart=px3;gap=0}
+       else if(runStart>=0){gap++;if(gap>Math.max(4,W*0.02)){
+         if(px3-gap-runStart>W*0.16)treadRuns.push({y:py,x0:runStart,x1:px3-gap});
+         runStart=-1;gap=0;}}
+     }
+     if(runStart>=0&&W-2-runStart>W*0.16)treadRuns.push({y:py,x0:runStart,x1:W-2});
+   }
+   var bestSteps=null;
+   treadRuns.forEach(function(r){
+     var group=treadRuns.filter(function(o){
+       var overlap=Math.min(r.x1,o.x1)-Math.max(r.x0,o.x0);
+       return overlap>Math.min(r.x1-r.x0,o.x1-o.x0)*0.55;});
+     var rows=[];group.sort(function(a,b){return a.y-b.y}).forEach(function(o){
+       if(!rows.length||o.y-rows[rows.length-1].y>H*0.028)rows.push(o);});
+     if(rows.length>=2&&rows.length<=8){
+       var top=rows[0],bot=rows[rows.length-1];
+       var spanY=bot.y-top.y,spanX=Math.max.apply(null,rows.map(function(o){return o.x1}))-Math.min.apply(null,rows.map(function(o){return o.x0}));
+       if(spanY>H*0.05&&spanY<H*0.55&&(!bestSteps||rows.length>bestSteps.rows.length))
+         bestSteps={rows:rows,top:top,bot:bot,spanX:spanX};
+     }
+   });
+   if(bestSteps){
+     var bx0=Math.min.apply(null,bestSteps.rows.map(function(o){return o.x0}));
+     var bx1=Math.max.apply(null,bestSteps.rows.map(function(o){return o.x1}));
+     var by0=Math.max(0,bestSteps.top.y-H*0.05),by1=Math.min(H,bestSteps.bot.y+H*0.045);
+     var pq=quad(bx0,by0,bx1,by1);
+     var pAng=Math.round(Math.atan2(by1-by0,Math.max(1,bx1-bx0))*180/Math.PI);
+     elements.push({type:'stairs',label:'Steps',subtype:'porch',stepCount:bestSteps.rows.length,
+       conf:Math.round(sceneClamp(52+bestSteps.rows.length*7,55,84)),
+       quad:pq,box:boxOf(pq),angle:sceneClamp(pAng,12,45),treads:bestSteps.rows.length,
+       slopeLine:[{x:bx0/W,y:by1/H},{x:bx1/W,y:by0/H}]});
+   }
  }
  /* strong stairs explain away door/window-shaped stair blocks */
  var stairEl=null;
@@ -1766,7 +1820,7 @@ function sceneAnalyzePixels(data,W,H){
          ix1=Math.min(a.x1,b.x1),iy1=Math.min(a.y1,b.y1);
      var inter=Math.max(0,ix1-ix0)*Math.max(0,iy1-iy0);
      var elemArea=Math.max(1,(a.x1-a.x0)*(a.y1-a.y0));
-     return inter/elemArea<=0.55;
+     return inter/elemArea<=0.15;
    });
  }
  /* --- wall: large low-texture plane above the floor --- */
@@ -1821,23 +1875,27 @@ function analyzePhoto(auto){
  try{px=x.getImageData(0,0,W,H).data}
  catch(e){sceneMsg('Scene analysis could not read this photo. Manual measuring below still works.');return null}
  var res=sceneAnalyzePixels(px,W,H);
- S.scene=res;S.sceneSel=null;
- renderSceneChips();drawMeasure();
+ S.scene=res;S.sceneSel=null;S.sceneUndo=[];S.measureNote='';
+ prepareSceneElements();
+ S.sceneOrig=cloneScene();
+ renderSceneChips();renderEditPanel();drawMeasure();
  if(!res.elements.length){
    sceneMsg('I could not clearly see a door, wall, floor, window or stairs in this photo. '+
-     'Straight-on, well-lit photos work best. Manual measuring below still works exactly the same.');
+     'Straight-on, well-lit photos work best. You can add a door, window or steps yourself in the edit panel below, or measure manually.');
+   editMsg('We did not find a door, window or steps. Tap + Add Door / Window / Steps and drag a box on the photo, or measure with your tape.');
    return res;
  }
  var names=res.elements.map(function(e){
    return e.label.toLowerCase()+(e.where?' '+e.where:'')+' ('+e.conf+'%)';
  });
- sceneMsg('I see: '+names.join(', ')+'. Tap one and I will arrange the design on it — or tap Analyze again after a new photo.');
+ sceneMsg('I see: '+names.join(', ')+'. Check them in “Check What We Found — Edit It Yourself” below: fix the measurements or boxes before you pick a design.');
+ editMsg('We found these. Tap one, type your exact measurements, drag its box, change what it is, delete it, or add one we missed — then tap Looks Right.');
  if(auto!==false){
    var specific=res.elements.filter(function(e){
      return e.type==='door'||e.type==='window'||e.type==='stairs'||e.type==='opening';
    });
    var best=specific.length?specific[0]:res.elements[0];
-   if(best&&best.conf>=55)arrangeScene(best,true);
+   if(best&&best.conf>=55){S.sceneSel=res.elements.indexOf(best);arrangeScene(best,true);renderEditPanel()}
  }
  return res;
 }
@@ -1849,8 +1907,8 @@ function renderSceneChips(){
    b.className='scenechip'+(S.sceneSel===i?' sel':'');
    b.style.borderColor=SCENE_COLORS[el.type]||'#888';
    b.innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+
-     el.label+' '+el.conf+'%<small>'+sceneActionText(el)+'</small>';
-   b.addEventListener('click',function(){arrangeScene(el,false)});
+     el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'%'))+'<small>'+fmtIn(elW(el))+' × '+fmtIn(elH(el))+' · tap to edit</small>';
+   b.addEventListener('click',function(){selectElement(i,true)});
    wrap.appendChild(b);
  });
  if(S.scene.elements.some(function(e){return e.type==='door'})){
@@ -1888,6 +1946,7 @@ function arrangeScene(el,auto,variant){
  var idx=S.scene?S.scene.elements.indexOf(el):-1;
  S.sceneSel=idx;S.sceneAssumption='';
  var ppi=ppiNow(),q=el.quad.map(function(p){return{x:p.x,y:p.y}}),msg='';
+ initElementMeasures(el);
  if(el.type==='door'&&variant!=='railing-beside-door'){
    setDesignById('security-door');
    if(!ppi){
@@ -1900,7 +1959,7 @@ function arrangeScene(el,auto,variant){
      S.sceneAssumption='Scale estimated assuming a standard '+assumed+'-inch door width — change it below or calibrate with your tape.';
    }
    var dm=quadEdgeInches(q,ppi);
-   if(dm.w>0){S.widthIn=dm.w;S.heightIn=dm.h}
+   S.widthIn=elW(el)||dm.w;S.heightIn=elH(el)||dm.h;syncManualFields();
    setMeasureLinesFromQuad(q);
    applySceneQuad(q,'the door I see ('+el.conf+'% sure)');
    msg='I see a door '+(el.where||'')+' ('+el.conf+'% sure, knob on the '+el.knobSide+'). '+
@@ -1932,16 +1991,16 @@ function arrangeScene(el,auto,variant){
      S.sceneAssumption='Scale estimated assuming a '+wAssume+'-inch window width — calibrate with your tape for a surer size.';
    }
    var wm=quadEdgeInches(q,ppi);
-   if(wm.w>0){S.widthIn=wm.w;S.heightIn=wm.h}
+   S.widthIn=elW(el)||wm.w;S.heightIn=elH(el)||wm.h;syncManualFields();
    setMeasureLinesFromQuad(q);
    applySceneQuad(q,'the window I see ('+el.conf+'% sure)');
    msg='I see a window '+(el.where||'')+' ('+el.conf+'% sure). I fitted a window guard to it: '+
      fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'.';
  }else if(el.type==='stairs'){
-   setDesignById('stair-rail');
+   setDesignById(elSteps(el)<=6?'porch-railing':'stair-rail');
    if(el.slopeLine)S.pts.diag=el.slopeLine.map(function(p){return{x:p.x,y:p.y}});
    var sm=quadEdgeInches(q,ppi);
-   if(sm.w>0){S.widthIn=sm.w;S.heightIn=Math.max(30,sm.h)}
+   S.widthIn=elW(el)||sm.w;S.heightIn=elH(el)||Math.max(30,sm.h);syncManualFields();
    setMeasureLinesFromQuad(q);
    applySceneQuad(q,'the stairs I see ('+el.conf+'% sure, about '+Math.round(el.angle)+'°)');
    msg='I see stairs ('+el.conf+'% sure) rising at about '+Math.round(el.angle)+'°. '+
@@ -1959,7 +2018,8 @@ function arrangeScene(el,auto,variant){
    var top=fy-(ppi?railH*ppi/S.img.naturalHeight:0.30);
    q=[{x:sx0,y:top},{x:sx1,y:top},{x:sx1,y:fy},{x:sx0,y:fy}];
    if(ppi){var fm=quadEdgeInches(q,ppi);if(fm.w>0)S.widthIn=fm.w}
-   S.heightIn=railH;
+   if(el.userW>0)S.widthIn=el.userW;
+   S.heightIn=el.userH>0?el.userH:railH;syncManualFields();
    setMeasureLinesFromQuad(q);
    applySceneQuad(q,'along the wall base, bottom on the floor line');
    msg='I see '+(wall?'a wall':'the floor')+' and the floor line ('+el.conf+'% sure). '+
@@ -1968,17 +2028,18 @@ function arrangeScene(el,auto,variant){
  }else if(el.type==='opening'){
    S.autoBox={x0:el.box.x0,y0:el.box.y0,x1:el.box.x1,y1:el.box.y1};
    var om=quadEdgeInches(q,ppi);
-   if(om.w>0){S.widthIn=om.w;S.heightIn=om.h}
+   S.widthIn=elW(el)||om.w;S.heightIn=elH(el)||om.h;syncManualFields();
    setMeasureLinesFromQuad(q);
    applySceneQuad(q,'the opening I see ('+el.conf+'% sure)');
    msg='I see an opening ('+el.conf+'% sure) and fitted the '+S.design.name.toLowerCase()+
      ' to it: '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'.';
  }
  if(S.sceneAssumption)msg+=' '+S.sceneAssumption;
- msg+=' Check it — drag corner dots in Step 4, or tap another element.';
+ msg+=' Check it in the edit panel — type your exact measurements or drag the box — then tap Looks Right.';
  sceneMsg(msg);
  S.fitDirty=false;
- renderSceneChips();drawMeasure();buildModel();renderOverlay();renderQuote();renderDesignResult();
+ S.measureNote=editedSummary();
+ renderSceneChips();renderEditPanel();drawMeasure();buildModel();renderOverlay();renderQuote();renderDesignResult();
  fitMessage('Arranged from scene analysis: fitted to '+S.fitSource+'. '+fmtIn(S.widthIn)+' × '+fmtIn(S.heightIn)+'.');
 }
 function drawSceneOverlay(x,c){
@@ -1994,7 +2055,7 @@ function drawSceneOverlay(x,c){
      else x.lineTo(p.x*c.width,p.y*c.height);
    });
    x.closePath();x.stroke();x.setLineDash([]);
-   var label=el.label+' '+el.conf+'%'+(el.type==='stairs'?' · '+Math.round(el.angle)+'°':'');
+   var label=el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited':el.conf+'%'))+' · '+fmtIn(elW(el))+'×'+fmtIn(elH(el))+(el.type==='stairs'?(' · '+elSteps(el)+' steps'):'');
    x.font='bold '+Math.max(16,c.width/46)+'px Arial';x.textAlign='left';
    var tw=x.measureText(label).width+24;
    var lx=clamp(el.quad[0].x*c.width,4,Math.max(4,c.width-tw-4));
@@ -2005,9 +2066,417 @@ function drawSceneOverlay(x,c){
    x.fill();
    x.strokeStyle=col;x.lineWidth=2;x.stroke();
    x.fillStyle=col;x.fillText(label,lx+12,ly-4);
+   if(sel&&S.editMode){
+     el.quad.forEach(function(p){
+       x.beginPath();x.arc(p.x*c.width,p.y*c.height,Math.max(18,c.width/42),0,7);
+       x.fillStyle='#ffb347';x.fill();x.lineWidth=4;x.strokeStyle='#101216';x.stroke();
+     });
+   }
    x.restore();
  });
+ if(S.editDrag&&S.editDrag.kind==='add'){
+   var a=S.editDrag.start,b=S.editDrag.cur;
+   x.save();x.strokeStyle='#7ee2a0';x.lineWidth=Math.max(4,c.width/220);x.setLineDash([14,9]);
+   x.strokeRect(Math.min(a.x,b.x)*c.width,Math.min(a.y,b.y)*c.height,
+     Math.abs(b.x-a.x)*c.width,Math.abs(b.y-a.y)*c.height);
+   x.restore();
+ }
 }
+
+/* ---------- editable detection review: edit measurements before design ---------- */
+var TYPE_NAMES={door:'Door',window:'Window',stairs:'Steps',wall:'Wall',floor:'Floor',opening:'Opening'};
+function cloneScene(){return S.scene?JSON.parse(JSON.stringify(S.scene)):null}
+function pushSceneUndo(){
+ if(!S.scene)return;
+ S.sceneUndo.push(JSON.stringify({scene:S.scene,sel:S.sceneSel,w:S.widthIn,h:S.heightIn,note:S.measureNote}));
+ if(S.sceneUndo.length>30)S.sceneUndo.shift();
+}
+function sceneScalePpi(){
+ var ppi=ppiNow();if(ppi)return ppi;
+ if(S.scene&&S.img){
+  var door=S.scene.elements.filter(function(e){return e.type==='door'})[0];
+  if(door)return pxDist(door.quad[0],door.quad[1])/(parseFloat(($('doorAssumeIn')||{}).value)||36);
+  var win=S.scene.elements.filter(function(e){return e.type==='window'})[0];
+  if(win)return pxDist(win.quad[0],win.quad[1])/36;
+ }
+ return S.img?S.img.naturalWidth/240:50;
+}
+function initElementMeasures(el){
+ var ppi=sceneScalePpi();
+ if(el.autoW==null)el.autoW=Math.max(6,pxDist(el.quad[0],el.quad[1])/ppi);
+ if(el.autoH==null)el.autoH=(el.type==='wall'||el.type==='floor')?(parseFloat(($('railHeightIn')||{}).value)||36):Math.max(6,pxDist(el.quad[0],el.quad[3])/ppi);
+ if(el.type==='stairs'){
+  if(el.autoSteps==null)el.autoSteps=el.stepCount||el.treads||4;
+  if(el.riseIn==null)el.riseIn=Math.round(clamp(el.autoH/Math.max(1,el.autoSteps),4,10)*4)/4;
+  if(el.treadIn==null)el.treadIn=11;
+  if(el.runIn==null)el.runIn=el.autoSteps*el.treadIn;
+ }
+ return el;
+}
+function elW(el){return el.userW>0?el.userW:(el.autoW||0)}
+function elH(el){return el.userH>0?el.userH:(el.autoH||0)}
+function elSteps(el){return el.userSteps>0?el.userSteps:(el.autoSteps||el.stepCount||0)}
+function renumberScene(){
+ if(!S.scene)return;var counts={},totals={};
+ S.scene.elements.forEach(function(e){totals[e.type]=(totals[e.type]||0)+1});
+ S.scene.elements.forEach(function(e){
+  counts[e.type]=(counts[e.type]||0)+1;
+  var base=e.type==='stairs'?(e.subtype==='full'?'Stairs':'Steps'):TYPE_NAMES[e.type];
+  e.label=totals[e.type]>1?base+' '+counts[e.type]:base;
+ });
+}
+function prepareSceneElements(){
+ if(!S.scene)return;
+ S.scene.elements.forEach(function(el,i){el.id=el.id||('el'+i+'-'+el.type);initElementMeasures(el)});
+ renumberScene();
+}
+function editedSummary(){
+ if(!S.scene)return'';
+ var parts=[];
+ S.scene.elements.forEach(function(el){
+  if(el.added)parts.push(el.label+' added by you: '+fmtIn(elW(el))+' × '+fmtIn(elH(el)));
+  else if(el.userW>0||el.userH>0||el.userSteps>0)
+   parts.push(el.label+': we measured '+fmtIn(el.autoW)+' × '+fmtIn(el.autoH)+' — you changed it to '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+(el.type==='stairs'?(', '+elSteps(el)+' steps'):''));
+ });
+ return parts.join('; ');
+}
+function syncManualFields(){
+ function set(id,v){var e=$(id);if(e)e.value=v}
+ set('manWFt',Math.floor(S.widthIn/12));set('manWIn',Math.round((S.widthIn%12)*4)/4);
+ set('manHFt',Math.floor(S.heightIn/12));set('manHIn',Math.round((S.heightIn%12)*4)/4);
+}
+function resizeQuadToMeasures(el,oldW,oldH){
+ var ppi=sceneScalePpi();
+ var curW=pxDist(el.quad[0],el.quad[1])/ppi,curH=pxDist(el.quad[0],el.quad[3])/ppi;
+ var sx=curW>0?clamp(elW(el)/curW,0.25,4):1,sy=curH>0?clamp(elH(el)/curH,0.25,4):1;
+ var cx=(el.quad[0].x+el.quad[1].x+el.quad[2].x+el.quad[3].x)/4;
+ var by=(el.quad[2].y+el.quad[3].y)/2;
+ el.quad=el.quad.map(function(p){return{x:clamp(cx+(p.x-cx)*sx,0.005,0.995),y:clamp(by+(p.y-by)*sy,0.005,0.995)}});
+ el.box={x0:Math.min(el.quad[0].x,el.quad[3].x),y0:Math.min(el.quad[0].y,el.quad[1].y),
+         x1:Math.max(el.quad[1].x,el.quad[2].x),y1:Math.max(el.quad[2].y,el.quad[3].y)};
+ if(el.type==='stairs'){
+  el.angle=Math.round(Math.atan2(el.riseIn||7,el.treadIn||11)*180/Math.PI);
+  el.slopeLine=[{x:el.quad[3].x,y:el.quad[3].y},{x:el.quad[1].x,y:el.quad[1].y}];
+  S.pts.diag=el.slopeLine.map(function(p){return{x:p.x,y:p.y}});
+ }
+}
+function suggestDesignFor(el){
+ if(!el)return;
+ var id={door:'security-door',window:'window-guard',stairs:(elSteps(el)<=6?'porch-railing':'stair-rail'),
+         wall:'picket-rail',floor:'picket-rail'}[el.type];
+ if(id)setDesignById(id);
+}
+function applyEditedToPlacement(el,announce){
+ if(!el)return;
+ initElementMeasures(el);
+ S.widthIn=elW(el);S.heightIn=elH(el);S.measured=true;
+ syncManualFields();
+ if(el.type!=='wall'&&el.type!=='floor'){
+  S.sceneQuad=el.quad.map(function(p){return{x:p.x,y:p.y}});
+  S.fitQuad=S.sceneQuad.map(function(p){return{x:p.x,y:p.y}});
+  S.fitSource='your edited '+el.label.toLowerCase()+' measurements';
+ }
+ S.fitManual=false;S.fitDirty=false;S.measureNote=editedSummary();
+ suggestDesignFor(el);
+ renderDesignResult();buildModel();renderOverlay();renderQuote();
+ if(announce)editMsg(el.label+' set to '+fmtIn(S.widthIn)+' wide × '+fmtIn(S.heightIn)+' high. That size drives the design, 3D model, estimate and quote.');
+}
+function editMsg(t){var e=$('editMsg');if(e)e.textContent=t}
+function selectedEl(){return (S.scene&&S.sceneSel!=null)?S.scene.elements[S.sceneSel]:null}
+function selectElement(i,announce){
+ S.sceneSel=i;var el=selectedEl();
+ renderSceneChips();renderEditPanel();drawMeasure();
+ if(el&&announce)editMsg(el.label+' selected. Type your exact measurements below, or drag its box on the photo.');
+}
+function ftInInputs(prefix,label,totalIn){
+ var ft=Math.floor(totalIn/12),inn=Math.round((totalIn-ft*12)*4)/4;
+ return '<label>'+label+' — feet<input id="'+prefix+'Ft" type="number" inputmode="decimal" min="0" step="1" value="'+ft+'"></label>'+
+        '<label>'+label+' — inches<input id="'+prefix+'In" type="number" inputmode="decimal" min="0" step="0.25" value="'+inn+'"></label>';
+}
+function readFtIn(prefix){
+ var f=parseFloat(($(prefix+'Ft')||{}).value)||0,i=parseFloat(($(prefix+'In')||{}).value)||0;
+ return f*12+i;
+}
+function renderEditPanel(){
+ var list=$('editList'),ed=$('editEditor');if(!list||!ed)return;
+ var btn=$('editBoxesBtn');
+ if(btn){btn.textContent='Edit Boxes on Photo: '+(S.editMode?'On — drag boxes':'Off');btn.setAttribute('aria-pressed',S.editMode?'true':'false')}
+ list.innerHTML='';
+ if(!S.scene||!S.scene.elements.length){
+  ed.innerHTML='<p class="muted">Nothing detected yet. Scan a photo above, or tap <strong>+ Add Door / Window / Steps</strong> and drag a box on the photo yourself.</p>';
+  return;
+ }
+ prepareSceneElements();
+ S.scene.elements.forEach(function(el,i){
+  var b=document.createElement('button');b.type='button';
+  b.className='edititem'+(S.sceneSel===i?' sel':'');
+  var tag=el.added?'<span class="editedbadge">added by you</span>':
+    ((el.userW>0||el.userH>0||el.userSteps>0)?'<span class="editedbadge">edited by you</span>':el.conf+'% sure');
+  b.innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+el.label+' — '+tag+
+   '<small>'+fmtIn(elW(el))+' wide × '+fmtIn(elH(el))+' high'+
+   (el.type==='stairs'?(' · '+elSteps(el)+' steps · about '+Math.round(el.angle||35)+'°'):'')+
+   ' · tap to edit measurements</small>';
+  b.addEventListener('click',function(){selectElement(i,true)});
+  list.appendChild(b);
+ });
+ var el=selectedEl();
+ if(!el){ed.innerHTML='<p class="muted"><strong>Tap an item above</strong> to edit its measurements.</p>';return}
+ var stepsHtml='';
+ if(el.type==='stairs'){
+  stepsHtml='<div class="editfields">'+
+   '<label>Number of steps<input id="edSteps" type="number" inputmode="numeric" min="1" max="40" step="1" value="'+elSteps(el)+'"></label>'+
+   '<label>Rise per step (inches)<input id="edRise" type="number" inputmode="decimal" min="3" max="12" step="0.25" value="'+(el.riseIn||7)+'"></label>'+
+   '<label>Tread depth (inches)<input id="edTread" type="number" inputmode="decimal" min="6" max="18" step="0.25" value="'+(el.treadIn||11)+'"></label>'+
+   '<label>Total run (inches)<input id="edRun" type="number" inputmode="decimal" min="6" step="1" value="'+Math.round(el.runIn||elSteps(el)*(el.treadIn||11))+'"></label></div>';
+ }
+ ed.innerHTML=
+  '<h4 style="margin:14px 0 4px">Edit measurements: '+el.label+'</h4>'+
+  '<div class="compare" id="edCompare"></div>'+
+  '<div class="editfields">'+ftInInputs('edW','Width',elW(el))+ftInInputs('edH','Height',elH(el))+'</div>'+
+  stepsHtml+
+  '<h4 style="margin:14px 0 4px">Overall placement size</h4>'+
+  '<p class="muted">This is the size the design, 3D model, estimate and quote use.</p>'+
+  '<div class="editfields">'+ftInInputs('plW','Placement width',S.widthIn)+ftInInputs('plH','Placement height',S.heightIn)+'</div>'+
+  '<p class="muted"><strong>Wrong kind?</strong> Change it:</p><div class="typebtns" id="edTypes"></div>'+
+  '<div class="btnrow"><button class="bigbtn alt" id="edResetItem" type="button">Reset This One to Auto</button>'+
+  '<button class="bigbtn alt" id="edDelete" type="button">Delete This One</button></div>';
+ updateCompare();
+ var types=$('edTypes');
+ ['door','window','stairs','wall','floor','opening'].forEach(function(t){
+  var b=document.createElement('button');b.type='button';
+  b.className='typebtn'+(el.type===t?' sel':'');b.textContent=TYPE_NAMES[t];
+  b.addEventListener('click',function(){
+   pushSceneUndo();el.type=t;el.edited=true;
+   if(t==='stairs'&&el.autoSteps==null){el.autoSteps=4;el.riseIn=7;el.treadIn=11;el.runIn=44;el.subtype='porch'}
+   renumberScene();applyEditedToPlacement(el,false);
+   renderSceneChips();renderEditPanel();drawMeasure();
+   editMsg('Changed to '+el.label+'. Measurements kept: '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+'.');
+  });
+  types.appendChild(b);
+ });
+ ['edWFt','edWIn','edHFt','edHIn'].forEach(function(id){
+  var inp=$(id);if(!inp)return;
+  inp.addEventListener('focus',function(){pushSceneUndo()});
+  inp.addEventListener('input',function(){
+   var oldW=elW(el),oldH=elH(el);
+   var w=readFtIn('edW'),h=readFtIn('edH');
+   if(w>0)el.userW=w;if(h>0)el.userH=h;el.edited=true;
+   resizeQuadToMeasures(el,oldW,oldH);
+   applyEditedToPlacement(el,false);updateCompare();syncPlacementInputs();drawMeasure();renderEditListOnly();
+  });
+ });
+ ['edSteps','edRise','edTread','edRun'].forEach(function(id){
+  var inp=$(id);if(!inp)return;
+  inp.addEventListener('focus',function(){pushSceneUndo()});
+  inp.addEventListener('input',function(){
+   var oldW=elW(el),oldH=elH(el);
+   if(id==='edSteps')el.userSteps=Math.max(1,parseInt(inp.value)||1);
+   if(id==='edRise')el.riseIn=parseFloat(inp.value)||7;
+   if(id==='edTread')el.treadIn=parseFloat(inp.value)||11;
+   if(id==='edRun')el.runIn=parseFloat(inp.value)||0;
+   if(id!=='edRun'){el.runIn=elSteps(el)*(el.treadIn||11);var r=$('edRun');if(r)r.value=Math.round(el.runIn)}
+   el.userH=elSteps(el)*(el.riseIn||7);el.edited=true;
+   var hf=$('edHFt'),hi=$('edHIn');
+   if(hf)hf.value=Math.floor(el.userH/12);if(hi)hi.value=Math.round((el.userH%12)*4)/4;
+   resizeQuadToMeasures(el,oldW,oldH);
+   applyEditedToPlacement(el,false);updateCompare();syncPlacementInputs();drawMeasure();renderEditListOnly();
+  });
+ });
+ ['plWFt','plWIn','plHFt','plHIn'].forEach(function(id){
+  var inp=$(id);if(!inp)return;
+  inp.addEventListener('focus',function(){pushSceneUndo()});
+  inp.addEventListener('input',function(){
+   var oldW=elW(el),oldH=elH(el),w=readFtIn('plW'),h=readFtIn('plH');
+   if(w>0){S.widthIn=w;el.userW=w}if(h>0){S.heightIn=h;el.userH=h}
+   el.edited=true;resizeQuadToMeasures(el,oldW,oldH);
+   syncManualFields();S.measureNote=editedSummary();S.fitDirty=true;
+   renderDesignResult();buildModel();renderOverlay();renderQuote();updateCompare();drawMeasure();renderEditListOnly();
+  });
+ });
+ $('edResetItem').addEventListener('click',function(){
+  pushSceneUndo();el.userW=null;el.userH=null;el.userSteps=null;el.edited=false;
+  if(el.type==='stairs'){el.riseIn=Math.round(clamp(el.autoH/Math.max(1,el.autoSteps||4),4,10)*4)/4;el.treadIn=11;el.runIn=(el.autoSteps||4)*11}
+  applyEditedToPlacement(el,false);renderEditPanel();drawMeasure();
+  editMsg(el.label+' reset to what we measured: '+fmtIn(el.autoW)+' × '+fmtIn(el.autoH)+'.');
+ });
+ $('edDelete').addEventListener('click',function(){
+  pushSceneUndo();var name=el.label;
+  S.scene.elements.splice(S.sceneSel,1);S.sceneSel=S.scene.elements.length?0:null;
+  renumberScene();S.measureNote=editedSummary();
+  renderSceneChips();renderEditPanel();drawMeasure();
+  editMsg(name+' deleted. '+(S.scene.elements.length?'Tap another item to edit it.':'Add one yourself below if needed.'));
+ });
+}
+function renderEditListOnly(){
+ /* refresh list labels without stealing focus from the measurement inputs */
+ var list=$('editList');if(!list||!S.scene)return;
+ var items=list.querySelectorAll('.edititem');
+ S.scene.elements.forEach(function(el,i){
+  if(!items[i])return;
+  var tag=el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'% sure');
+  items[i].innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+el.label+' — '+tag+
+   '<small>'+fmtIn(elW(el))+' wide × '+fmtIn(elH(el))+' high'+
+   (el.type==='stairs'?(' · '+elSteps(el)+' steps · about '+Math.round(el.angle||35)+'°'):'')+
+   ' · tap to edit measurements</small>';
+ });
+}
+function syncPlacementInputs(){
+ function set(id,v){var e=$(id);if(e&&document.activeElement!==e)e.value=v}
+ set('plWFt',Math.floor(S.widthIn/12));set('plWIn',Math.round((S.widthIn%12)*4)/4);
+ set('plHFt',Math.floor(S.heightIn/12));set('plHIn',Math.round((S.heightIn%12)*4)/4);
+}
+function updateCompare(){
+ var el=selectedEl(),c=$('edCompare');if(!el||!c)return;
+ if(el.added)c.innerHTML='<strong>You added this '+el.label.toLowerCase()+'.</strong> Your measurements: <strong>'+fmtIn(elW(el))+' wide × '+fmtIn(elH(el))+' high</strong>'+(el.type==='stairs'?(' · '+elSteps(el)+' steps'):'')+'.';
+ else if(el.userW>0||el.userH>0||el.userSteps>0)
+  c.innerHTML='We measured <strong>'+fmtIn(el.autoW)+' × '+fmtIn(el.autoH)+'</strong> — you changed it to <strong>'+fmtIn(elW(el))+' × '+fmtIn(elH(el))+'</strong>'+(el.type==='stairs'?(' · '+elSteps(el)+' steps, '+el.riseIn+' in rise, '+el.treadIn+' in tread, '+fmtIn(el.runIn)+' run'):'')+'. Your size wins.';
+ else c.innerHTML='We measured <strong>'+fmtIn(el.autoW)+' wide × '+fmtIn(el.autoH)+' high</strong>'+(el.type==='stairs'?(' · about '+elSteps(el)+' steps'):'')+' ('+el.conf+'% sure). Type your exact measurements below if ours are off.';
+}
+/* drag / resize / add boxes on the measure photo */
+function canvasPoint(e){
+ var r=$('measureCanvas').getBoundingClientRect();
+ return{x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1),rect:r};
+}
+function editPointerDown(e){
+ var p=canvasPoint(e);
+ if(S.addType){
+  pushSceneUndo();
+  S.editDrag={kind:'add',type:S.addType,start:p,cur:p};
+  try{e.target.setPointerCapture(e.pointerId)}catch(err){}
+  return true;
+ }
+ if(!S.editMode||!S.scene)return false;
+ var el=selectedEl(),rect=p.rect;
+ if(el){
+  for(var i=0;i<4;i++){
+   var dx=(el.quad[i].x-p.x)*rect.width,dy=(el.quad[i].y-p.y)*rect.height;
+   if(Math.sqrt(dx*dx+dy*dy)<34){
+    pushSceneUndo();S.editDrag={kind:'corner',corner:i,el:el};
+    try{e.target.setPointerCapture(e.pointerId)}catch(err){}
+    return true;
+   }
+  }
+ }
+ var best=null,bestArea=1e9;
+ S.scene.elements.forEach(function(cand,i){
+  var b=cand.box;
+  if(p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1){
+   var area=(b.x1-b.x0)*(b.y1-b.y0);
+   if(area<bestArea){bestArea=area;best=i}
+  }
+ });
+ if(best!=null){
+  selectElement(best,false);
+  pushSceneUndo();
+  S.editDrag={kind:'move',el:selectedEl(),last:p};
+  try{e.target.setPointerCapture(e.pointerId)}catch(err){}
+  return true;
+ }
+ return false;
+}
+function editPointerMove(e){
+ if(!S.editDrag)return;
+ var p=canvasPoint(e),d=S.editDrag;
+ if(d.kind==='add'){d.cur=p;drawMeasure();return}
+ var el=d.el;if(!el)return;
+ if(d.kind==='corner'){
+  el.quad[d.corner]={x:p.x,y:p.y};
+ }else if(d.kind==='move'){
+  var dx=p.x-d.last.x,dy=p.y-d.last.y;d.last=p;
+  el.quad=el.quad.map(function(q){return{x:clamp(q.x+dx,0.005,0.995),y:clamp(q.y+dy,0.005,0.995)}});
+ }
+ el.box={x0:Math.min(el.quad[0].x,el.quad[3].x),y0:Math.min(el.quad[0].y,el.quad[1].y),
+         x1:Math.max(el.quad[1].x,el.quad[2].x),y1:Math.max(el.quad[2].y,el.quad[3].y)};
+ el.edited=true;
+ /* dragging updates the auto size live; typed measurements still win */
+ var ppi=sceneScalePpi();
+ el.autoW=Math.max(6,pxDist(el.quad[0],el.quad[1])/ppi);
+ el.autoH=Math.max(6,pxDist(el.quad[0],el.quad[3])/ppi);
+ applyEditedToPlacement(el,false);
+ drawMeasure();renderEditListOnly();updateCompare();
+}
+function editPointerUp(e){
+ if(!S.editDrag)return;
+ var d=S.editDrag;S.editDrag=null;
+ if(d.kind==='add'){
+  var p=canvasPoint(e);
+  var x0=Math.min(d.start.x,p.x),x1=Math.max(d.start.x,p.x),
+      y0=Math.min(d.start.y,p.y),y1=Math.max(d.start.y,p.y);
+  if(x1-x0<0.04||y1-y0<0.04){ /* simple tap: place a starter box there */
+   var w=d.type==='door'?0.18:(d.type==='stairs'?0.42:0.30),h=d.type==='door'?0.52:(d.type==='stairs'?0.34:0.32);
+   x0=clamp(p.x-w/2,0.01,0.98-w);x1=x0+w;y0=clamp(p.y-h/2,0.01,0.98-h);y1=y0+h;
+  }
+  if(!S.scene)S.scene={elements:[],floorY:0.82,floorConf:0};
+  var el={type:d.type,label:TYPE_NAMES[d.type],conf:100,added:true,edited:true,
+   quad:[{x:x0,y:y0},{x:x1,y:y0},{x:x1,y:y1},{x:x0,y:y1}],
+   box:{x0:x0,y0:y0,x1:x1,y1:y1}};
+  if(d.type==='stairs'){el.subtype='porch';el.stepCount=4;el.autoSteps=4;el.angle=35;
+   el.slopeLine=[{x:x0,y:y1},{x:x1,y:y0}]}
+  S.scene.elements.push(el);
+  prepareSceneElements();renumberScene();
+  S.addType=null;S.editMode=true;
+  S.sceneSel=S.scene.elements.length-1;
+  applyEditedToPlacement(el,false);
+  renderSceneChips();renderEditPanel();drawMeasure();
+  editMsg(el.label+' added by you: '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+'. Type your exact measurements below, or drag the corner dots.');
+  var panel=$('editPanel');if(panel)panel.scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'});
+  return;
+ }
+ renderEditPanel();drawMeasure();
+ var el=selectedEl();
+ if(el)editMsg(el.label+' box adjusted: '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+'. Type exact measurements above if you know them.');
+}
+(function wireEditPanel(){
+ var eb=$('editBoxesBtn');
+ if(eb)eb.addEventListener('click',function(){
+  S.editMode=!S.editMode;S.addType=null;renderEditPanel();drawMeasure();
+  editMsg(S.editMode?'Box editing is ON. Tap a door, window or steps box on the photo to select it, drag to move it, drag a corner dot to resize it.':'Box editing is off. Tapping the photo goes back to tape-measure points.');
+  if(S.editMode)$('measureCanvas').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
+ });
+ var ub=$('editUndoBtn');
+ if(ub)ub.addEventListener('click',function(){
+  var prev=S.sceneUndo.pop();
+  if(!prev){editMsg('Nothing to undo yet.');return}
+  var st=JSON.parse(prev);S.scene=st.scene;S.sceneSel=st.sel;
+  S.widthIn=st.w;S.heightIn=st.h;S.measureNote=st.note||'';
+  prepareSceneElements();syncManualFields();
+  var el=selectedEl();if(el)applyEditedToPlacement(el,false);
+  renderSceneChips();renderEditPanel();drawMeasure();
+  editMsg('Undone. Back to how it was before that edit.');
+ });
+ var rb=$('editResetBtn');
+ if(rb)rb.addEventListener('click',function(){
+  if(!S.sceneOrig){editMsg('Nothing auto-detected to reset to yet. Scan a photo first.');return}
+  pushSceneUndo();
+  S.scene=JSON.parse(JSON.stringify(S.sceneOrig));S.sceneSel=null;S.measureNote='';
+  prepareSceneElements();renderSceneChips();renderEditPanel();drawMeasure();
+  editMsg('Reset to what we auto-detected. Tap an item to check or edit it.');
+ });
+ document.querySelectorAll('[data-addtype]').forEach(function(b){
+  b.addEventListener('click',function(){
+   if(!S.img){editMsg('Scan or upload a photo in Step 1 first, then add the door, window or steps on it.');return}
+   S.addType=b.dataset.addtype;S.editMode=true;renderEditPanel();
+   editMsg('Now drag a box around the '+TYPE_NAMES[S.addType].toLowerCase()+' on the photo below — or just tap where it is.');
+   $('measureCanvas').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
+  });
+ });
+ var cb=$('editConfirmBtn');
+ if(cb)cb.addEventListener('click',function(){
+  var el=selectedEl();
+  if(!el&&S.scene&&S.scene.elements.length){
+   var specific=S.scene.elements.filter(function(e){return e.type==='door'||e.type==='window'||e.type==='stairs'||e.type==='opening'});
+   el=specific.length?specific[0]:S.scene.elements[0];
+   S.sceneSel=S.scene.elements.indexOf(el);
+  }
+  if(el)arrangeScene(el,false);
+  S.measureNote=editedSummary();renderQuote();
+  goStep(3);
+ });
+ var sb=$('editSkipBtn');
+ if(sb)sb.addEventListener('click',function(){goStep(3)});
+})();
+
+
 var analyzeBtnEl=$('analyzeBtn');
 if(analyzeBtnEl)analyzeBtnEl.addEventListener('click',function(){analyzePhoto(false)});
 
