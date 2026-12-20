@@ -708,3 +708,53 @@ header#top a:focus-visible,header#top button:focus-visible{outline:3px solid rgb
 .home-actions .btns{display:flex;flex-wrap:wrap;justify-content:center;overflow-x:visible;gap:10px;padding:8px 4px}
 .home-actions .btn,.home-actions .big-action{min-height:56px;align-items:center;justify-content:center}
 .home-actions .symlab{display:block}
+
+/* Electrified logo intro — once per session, tap/key to skip */
+body.co-intro-open{overflow:hidden}
+.co-intro{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;
+ background:radial-gradient(circle at 50% 42%,#2a2f66 0,#1b1f4b 42%,#090b26 78%,#05061a 100%);
+ color:#fff;cursor:pointer;opacity:1;transition:opacity .45s ease;-webkit-tap-highlight-color:transparent}
+.co-intro::before{content:"";position:absolute;inset:0;opacity:.32;
+ background:repeating-linear-gradient(115deg,transparent 0 34px,rgba(126,231,255,.08) 35px,transparent 37px)}
+.co-intro.leaving{opacity:0}
+.co-intro canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.co-intro-inner{position:relative;z-index:1;text-align:center;padding:24px;max-width:min(92vw,620px)}
+.co-intro-logo-wrap{position:relative;width:min(62vw,330px);aspect-ratio:1;margin:0 auto 18px;
+ perspective:900px;animation:co-intro-pop .78s cubic-bezier(.18,1.45,.32,1) both}
+.co-intro-logo-wrap::before,.co-intro-logo-wrap::after{content:"";position:absolute;inset:-4%;border-radius:50%;
+ border:3px dashed rgba(126,231,255,.9);filter:drop-shadow(0 0 9px #38cfff);animation:co-intro-ring 1.15s linear infinite}
+.co-intro-logo-wrap::after{inset:-9%;border-color:rgba(237,28,36,.85);border-width:2px;
+ filter:drop-shadow(0 0 8px #ed1c24);animation-direction:reverse;animation-duration:1.7s}
+.co-intro-logo{display:block;width:100%;height:100%;object-fit:contain;background:#fff;border-radius:50%;
+ box-shadow:0 0 0 5px #fff,0 0 34px rgba(126,231,255,.9),0 0 72px rgba(237,28,36,.65),0 28px 60px rgba(0,0,0,.55);
+ animation:co-intro-zap .16s steps(2,end) .58s 9}
+.co-intro h2{margin:0;color:#fff!important;font-family:'Playfair Display',Georgia,serif;
+ font-size:clamp(2rem,7vw,3.7rem);line-height:1.02;text-shadow:0 0 18px rgba(126,231,255,.55);
+ animation:co-intro-reveal .65s ease .62s both}
+.co-intro p{margin:12px 0 0;color:#fff;font-family:'Montserrat',Arial,sans-serif;font-weight:800;
+ letter-spacing:.22em;text-transform:uppercase;font-size:clamp(.72rem,2.6vw,.95rem);
+ animation:co-intro-reveal .65s ease .82s both}
+.co-intro p span{color:#ff5961}
+.co-intro-skip{position:absolute;z-index:2;left:50%;bottom:max(22px,env(safe-area-inset-bottom));
+ transform:translateX(-50%);color:rgba(255,255,255,.78);font:600 .78rem 'Montserrat',Arial,sans-serif;
+ letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.intro-replay{display:block;margin:12px auto 0!important}
+@keyframes co-intro-pop{
+ 0%{opacity:0;transform:scale(.16) rotateX(68deg) rotate(-14deg) translateY(70px)}
+ 52%{opacity:1;transform:scale(1.14) rotateX(-8deg) rotate(3deg) translateY(-8px)}
+ 72%{transform:scale(.96) rotateX(3deg) rotate(-1deg)}
+ 100%{opacity:1;transform:scale(1) rotateX(0) rotate(0)}}
+@keyframes co-intro-zap{
+ 0%{transform:translate(0,0) rotate(0);filter:brightness(1)}
+ 25%{transform:translate(3px,-2px) rotate(.7deg);filter:brightness(1.65) saturate(1.4)}
+ 50%{transform:translate(-3px,2px) rotate(-.7deg);filter:brightness(.92)}
+ 75%{transform:translate(2px,1px) rotate(.4deg);filter:brightness(1.45)}
+ 100%{transform:translate(0,0) rotate(0);filter:brightness(1)}}
+@keyframes co-intro-ring{to{transform:rotate(360deg)}}
+@keyframes co-intro-reveal{from{opacity:0;transform:translateY(18px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@media(max-width:560px){.co-intro-logo-wrap{width:min(70vw,300px)}}
+@media(prefers-reduced-motion:reduce){
+ .co-intro{transition-duration:.18s}
+ .co-intro-logo-wrap,.co-intro-logo-wrap::before,.co-intro-logo-wrap::after,
+ .co-intro-logo,.co-intro h2,.co-intro p{animation:none!important}
+}

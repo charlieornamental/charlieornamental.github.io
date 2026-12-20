@@ -443,3 +443,126 @@ if(testi){
   }
 }
 })();
+
+/* Electrified logo intro: pops out, arcs/sparks, then reveals the site.
+   Once per browser session; tap/click/any key skips. */
+(function(){
+"use strict";
+var KEY="co_intro_seen_v1";
+var reduced=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+function seen(){try{return sessionStorage.getItem(KEY)==="1"}catch(e){return false}}
+function markSeen(){try{sessionStorage.setItem(KEY,"1")}catch(e){}}
+function playIntro(force){
+  if(document.querySelector(".co-intro"))return;
+  if(!force&&seen())return;
+  markSeen();
+  var overlay=document.createElement("div");
+  overlay.className="co-intro";
+  overlay.setAttribute("role","button");
+  overlay.setAttribute("aria-label","Charlie Ornamental intro. Activate to skip.");
+  overlay.innerHTML='<canvas aria-hidden="true"></canvas>'+
+    '<div class="co-intro-inner"><div class="co-intro-logo-wrap">'+
+    '<img class="co-intro-logo" src="images/logo.png" alt="Charlie Ornamental LLC logo"></div>'+
+    '<h2>Charlie Ornamental LLC</h2><p>Fabricate <span>·</span> Weld <span>·</span> Install</p></div>'+
+    '<div class="co-intro-skip">Tap to skip</div>';
+  document.body.appendChild(overlay);
+  document.body.classList.add("co-intro-open");
+
+  var canvas=overlay.querySelector("canvas"),ctx=canvas&&canvas.getContext("2d");
+  var wrap=overlay.querySelector(".co-intro-logo-wrap");
+  var raf=0,finished=false,start=performance.now(),sparks=[];
+  var timers=[];
+  function resize(){
+    if(!ctx)return;
+    var dpr=Math.min(window.devicePixelRatio||1,1.5);
+    canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function jagged(x1,y1,x2,y2,segments,spread){
+    var pts=[[x1,y1]];
+    for(var i=1;i<segments;i++){
+      var t=i/segments,fall=1-Math.abs(t-.5)*1.35;
+      pts.push([x1+(x2-x1)*t+(Math.random()-.5)*spread*fall,
+                y1+(y2-y1)*t+(Math.random()-.5)*spread*fall]);
+    }
+    pts.push([x2,y2]);return pts;
+  }
+  function stroke(pts,color,width,blur){
+    ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+    for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.shadowColor=color;ctx.shadowBlur=blur;ctx.stroke();ctx.shadowBlur=0;
+  }
+  function draw(now){
+    if(finished||!ctx)return;
+    var elapsed=now-start;
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    var r=wrap.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,radius=r.width*.52;
+    if(elapsed>330&&elapsed<2180){
+      var arcs=window.innerWidth<640?6:9;
+      for(var a=0;a<arcs;a++){
+        var ang=Math.random()*Math.PI*2;
+        var sx=cx+Math.cos(ang)*radius,sy=cy+Math.sin(ang)*radius;
+        var reach=radius*(.45+Math.random()*.95);
+        var ex=cx+Math.cos(ang)*(radius+reach)+(Math.random()-.5)*70;
+        var ey=cy+Math.sin(ang)*(radius+reach)+(Math.random()-.5)*70;
+        var pts=jagged(sx,sy,ex,ey,7,34);
+        stroke(pts,"rgba(56,207,255,.78)",3.2,15);
+        stroke(pts,"rgba(255,255,255,.96)",1.25,8);
+        if(Math.random()<.55){
+          var mid=pts[3];
+          stroke(jagged(mid[0],mid[1],mid[0]+(Math.random()-.5)*130,mid[1]+(Math.random()-.5)*130,4,24),
+                 "rgba(126,231,255,.72)",1.5,10);
+        }
+      }
+      if(sparks.length<90&&Math.random()<.9){
+        var sa=Math.random()*Math.PI*2;
+        sparks.push({x:cx+Math.cos(sa)*radius,y:cy+Math.sin(sa)*radius,
+          vx:Math.cos(sa)*(1.2+Math.random()*3.6),vy:Math.sin(sa)*(1.2+Math.random()*3.6)-.7,
+          life:1,decay:.018+Math.random()*.025,r:.8+Math.random()*2.1});
+      }
+    }
+    sparks=sparks.filter(function(s){
+      s.x+=s.vx;s.y+=s.vy;s.vy+=.075;s.life-=s.decay;
+      if(s.life<=0)return false;
+      ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);
+      ctx.fillStyle="rgba(255,"+Math.round(145+90*s.life)+",35,"+(.95*s.life)+")";
+      ctx.shadowColor="#ffb347";ctx.shadowBlur=9;ctx.fill();ctx.shadowBlur=0;
+      return true;
+    });
+    raf=requestAnimationFrame(draw);
+  }
+  function finish(){
+    if(finished)return;finished=true;
+    timers.forEach(clearTimeout);
+    cancelAnimationFrame(raf);
+    removeEventListener("resize",resize);
+    removeEventListener("keydown",skip,true);
+    document.body.classList.remove("co-intro-open");
+    overlay.classList.add("leaving");
+    setTimeout(function(){if(overlay.parentNode)overlay.parentNode.removeChild(overlay)},
+               reduced?200:480);
+  }
+  function skip(e){if(e&&e.type==="keydown"){e.preventDefault();e.stopPropagation()}finish()}
+  overlay.addEventListener("pointerdown",skip);
+  addEventListener("keydown",skip,true);
+  addEventListener("resize",resize,{passive:true});
+  resize();
+  if(ctx&&!reduced)raf=requestAnimationFrame(draw);
+  timers.push(setTimeout(finish,reduced?550:2500));
+  timers.push(setTimeout(function(){
+    document.body.classList.remove("co-intro-open");
+    if(overlay.parentNode)overlay.parentNode.removeChild(overlay);
+  },3400));
+}
+var footer=document.querySelector("footer");
+if(footer&&!footer.querySelector(".intro-replay")){
+  var replay=document.createElement("button");
+  replay.type="button";replay.className="btn alt intro-replay";
+  replay.textContent="⚡ Replay Intro";
+  replay.setAttribute("aria-label","Replay the electrified logo intro");
+  replay.addEventListener("click",function(){playIntro(true)});
+  footer.appendChild(replay);
+}
+playIntro(false);
+})();
