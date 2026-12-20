@@ -566,3 +566,6 @@ if(footer&&!footer.querySelector(".intro-replay")){
 }
 playIntro(false);
 })();
+
+/* Installable app (PWA) */
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});}
