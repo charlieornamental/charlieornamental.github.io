@@ -546,3 +546,10 @@ body:not(.adv-open) #editPanel .addrow{display:none!important}
 .typebtn .iconimg-sm{width:44px;height:44px}
 
 .panel{scroll-margin-top:110px}
+
+/* Easier scrolling (Jawanza) */
+html{scroll-behavior:smooth}
+body{-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto}
+canvas.stage,.scanwrap,.overlaywrap,#photoCanvas,#measureCanvas{touch-action:pan-y!important}
+canvas.stage.drawing,#photoCanvas.drawing,#measureCanvas.editing{touch-action:none!important}
+.panel,.card,section{touch-action:pan-y}
