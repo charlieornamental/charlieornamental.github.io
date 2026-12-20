@@ -758,3 +758,4 @@ body.co-intro-open{overflow:hidden}
  .co-intro-logo-wrap,.co-intro-logo-wrap::before,.co-intro-logo-wrap::after,
  .co-intro-logo,.co-intro h2,.co-intro p{animation:none!important}
 }
+.small-scan-btn{display:inline-block;padding:6px 14px!important;font-size:.72rem!important;vertical-align:middle;margin-left:8px}
