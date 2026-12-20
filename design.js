@@ -56,7 +56,9 @@ function goStep(n){
  document.querySelectorAll('.stepbtn').forEach(function(b){
    var s=+b.dataset.step;b.classList.toggle('active',s===n);b.classList.toggle('done',s<n);
  });
- window.scrollTo({top:0,behavior:reduced?'auto':'smooth'});
+ var intro=$('scannerIntro');if(intro)intro.hidden=(n!==1);
+ var h1=document.querySelector('h1');if(h1)h1.hidden=(n!==1);
+ $('panel'+n).scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'});
  if(n===2)drawMeasure();
  if(n===4){initGL();buildModel();renderOverlay();renderQuote();}
 }
