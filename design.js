@@ -747,7 +747,11 @@ function wireFreehand(canvas,after){
   if(e.pointerType==='mouse'&&e.button!==0)return;
   e.preventDefault();
   try{canvas.setPointerCapture(e.pointerId)}catch(err){}
+  /* One drawing only: starting a new drawing erases the old one */
+  S.sceneSel=null;S.sceneQuad=null;S.fitQuad=null;S.fitManual=false;S.fitDirty=true;
+  if(S.scene&&S.scene.elements)S.scene.elements=S.scene.elements.filter(function(el){return !el.freehand});
   S.freehand={id:e.pointerId,pts:[canvasNormPoint(canvas,e)],t:Date.now()};
+  if(canvas.id==='measureCanvas')drawMeasure();
  });
  canvas.addEventListener('pointermove',function(e){
   var f=S.freehand;
