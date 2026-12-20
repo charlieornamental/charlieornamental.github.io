@@ -553,3 +553,10 @@ body{-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto}
 canvas.stage,.scanwrap,.overlaywrap,#photoCanvas,#measureCanvas{touch-action:pan-y!important}
 canvas.stage.drawing,#photoCanvas.drawing,#measureCanvas.editing{touch-action:none!important}
 .panel,.card,section{touch-action:pan-y}
+
+/* Tape result + standard check + design features (logo navy/red/white) */
+.tape-result{font-weight:700;color:#1b1f4b;background:#eceef7;border:1px solid #c9cde4;border-radius:12px;padding:10px 13px;margin:10px 0}
+.tape-result.ok{background:#fff;border-color:#1b1f4b;box-shadow:inset 4px 0 0 #ed1c24}
+.std-ok{color:#137333;font-weight:800}
+.std-warn{color:#ed1c24;font-weight:800}
+.design-features{color:#1b1f4b;background:rgba(255,255,255,.86);border:1px solid #c9cde4;border-radius:14px;padding:12px 15px;line-height:1.55}
