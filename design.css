@@ -147,3 +147,89 @@ input[type=range]{width:100%;height:44px;accent-color:var(--accent)}
 .scenechip.dim{opacity:.38;cursor:not-allowed}
 .edititem.sel{outline:3px solid var(--accent2);outline-offset:1px}
 @media(max-width:640px){.edittypegrid{grid-template-columns:repeat(2,1fr)}.edittypebtn{min-height:60px}}
+
+/* ===== v63: big scanner camera/photo, compact words & buttons =====
+   Photo is the focus: full-width, tall viewport, minimal chrome.
+   Words/buttons smaller throughout; main tap targets stay ~44px+. */
+.studio{max-width:1280px;padding:10px 8px 44px}
+.studio h1{font-size:clamp(1.35rem,4vw,2rem);margin:4px 0}
+.studio .lede{font-size:.95rem;margin:6px 0}
+.breadcrumb{font-size:.85rem}
+.page-intro{font-size:.9rem;margin:4px 0}
+.note{padding:9px 11px;font-size:.86rem;margin:8px 0;border-radius:10px}
+.panel{padding:12px 10px;margin:8px 0;border-radius:12px}
+.panel h2{font-size:1.2rem;margin:4px 0 6px}
+.panel h3{font-size:1.02rem;margin:10px 0 4px}
+.panel p{font-size:.92rem;margin:6px 0}
+.muted{font-size:.88rem}
+.step-progress{font-size:.95rem;margin:8px 0 0}
+.steps{gap:6px;padding:6px 2px}
+.stepbtn{min-height:44px;padding:8px 12px;font-size:.9rem}
+.bigbtn{min-height:44px;padding:10px 16px;font-size:.95rem}
+.btnrow{gap:8px;margin:8px 0}
+.btnrow .bigbtn{flex:1 1 150px}
+.scanwrap{width:100%;aspect-ratio:auto;height:min(80vh,820px);max-height:none;margin:8px auto;border-radius:12px}
+.scanwrap video{width:100%;height:100%;object-fit:cover}
+.scanlabel{font-size:.85rem;padding:6px 12px;bottom:8px}
+canvas.stage{width:100%;border-radius:12px}
+#photoCanvas,#measureCanvas{width:100%}
+.modebtns{gap:6px;padding:6px 2px}
+.modebtn{min-height:44px;padding:8px 12px;font-size:.88rem}
+.aitools{padding:10px;margin:10px 0;border-radius:12px}
+.aitools h3{font-size:1rem}
+.fields{gap:8px;margin:8px 0}
+.fields label{font-size:.88rem;gap:4px}
+.fields input,.fields select,.fields textarea{min-height:44px;padding:9px 11px;font-size:.98rem}
+.result{padding:11px;font-size:.95rem;margin:8px 0}
+.scenechips{gap:6px;margin:6px 0}
+.scenechip{min-height:44px;padding:7px 12px;font-size:.88rem;border-radius:11px}
+.scenechip small{font-size:.68rem}
+.ocrchip{min-height:44px;padding:7px 14px;font-size:1rem}
+.editpanel h3{font-size:1.12rem}
+.editstep{font-size:.98rem;margin:10px 0 6px}
+.edittypegrid{grid-template-columns:repeat(3,1fr);gap:7px;margin:7px 0}
+.edittypebtn{min-height:52px;padding:8px 6px;font-size:.92rem;border-radius:11px}
+.edittypebtn.secondary{min-height:44px;font-size:.86rem;opacity:.92}
+.edittypebtn small{font-size:.72rem}
+.secondarytypes{grid-column:1/-1;margin:4px 0 0}
+.editstatus{padding:10px 12px;font-size:.98rem;margin:8px 0}
+.editlist{gap:7px;margin:8px 0}
+.edititem{min-height:52px;padding:10px 12px;font-size:.95rem;border-radius:11px}
+.edititem.editing{outline:3px solid #7ee2a0;outline-offset:1px}
+.editfields{gap:8px;margin:8px 0}
+.editfields label{font-size:.88rem;gap:4px}
+.editfields input{min-height:48px;padding:10px 12px;font-size:1.08rem;border-radius:10px}
+.compare{padding:10px;font-size:.92rem;margin:7px 0}
+.typebtns{gap:6px;margin:7px 0}
+.typebtn{min-height:44px;flex:1 1 96px;padding:8px;font-size:.88rem;border-radius:10px}
+.toggle{min-height:44px;font-size:.9rem}
+.toggle input{width:22px;height:22px}
+.designs{gap:9px;margin:10px 0}
+.designcard{padding:9px;border-radius:12px}
+.designcard h3{font-size:.9rem}
+.designcard p{font-size:.84rem}
+.designcard .designphoto{height:120px}
+.swatch{width:44px;height:44px}
+.dimbar span{padding:6px 12px;font-size:.88rem}
+.wizard-nav{gap:8px;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.wizard-nav .bigbtn{min-height:48px;font-size:1rem}
+.smallbtn{min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--border);background:var(--panel2);color:var(--text);font-weight:800;font-size:.9rem;cursor:pointer}
+.smallbtn.sel{background:#7ee2a0;color:#0d1a10;border-color:#7ee2a0}
+#multiToggleBtn.sel{background:var(--accent2);color:#1a1206;border-color:var(--accent2)}
+.selectedrow{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1.5px solid var(--border);border-radius:11px;margin:6px 0;background:var(--panel2);font-size:.9rem}
+.selectedrow .selectedname{flex:1}
+.selectedrow .selectedname small{display:block;color:var(--muted);font-weight:700}
+.snaprow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.snaprow .bigbtn{flex:0 1 auto}
+.snaprow .muted{flex:1 1 220px}
+.nudgerow{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0}
+.nudgerow .smallbtn{min-width:52px;font-size:1.05rem}
+@media(max-width:640px){
+ .studio{padding:8px 6px 40px}
+ .panel{padding:10px 8px}
+ .scanwrap{height:min(82vh,760px)}
+ .edittypegrid{grid-template-columns:repeat(3,1fr)}
+ .edittypebtn{font-size:.84rem;min-height:50px;padding:7px 4px}
+ .editfields{grid-template-columns:1fr 1fr}
+ .designcard .designphoto{height:104px}
+}
