@@ -38,7 +38,7 @@ var S={
  spiralDia:60,spiralHeight:108,spiralRot:270,
  ocr:[],ocrSel:[],autoBox:null,scene:null,sceneSel:null,sceneQuad:null,sceneAssumption:'',
  fitQuad:null,fitManual:false,fitDirty:false,fitSource:'',ovScalePrev:100,
- editMode:false,addType:null,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:''
+ editMode:false,addType:null,editType:null,showOtherTypes:true,sceneOrig:null,sceneUndo:[],editDrag:null,measureNote:''
 };
 function designById(id){for(var i=0;i<DESIGNS.length;i++)if(DESIGNS[i].id===id)return DESIGNS[i];return DESIGNS[0]}
 function fmtIn(inches){
@@ -113,7 +113,7 @@ function setPhoto(img,url){
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  $('scanMsg').textContent='Got it. Now tap Next: Measure — you will tap two points on your tape measure.';
  S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.ocr=[];S.ocrSel=[];S.autoBox=null;
- S.scene=null;S.sceneSel=null;S.sceneQuad=null;S.sceneAssumption='';S.sceneOrig=null;S.sceneUndo=[];S.editMode=false;S.addType=null;S.measureNote='';
+ S.scene=null;S.sceneSel=null;S.editType=null;S.sceneQuad=null;S.sceneAssumption='';S.sceneOrig=null;S.sceneUndo=[];S.editMode=false;S.addType=null;S.measureNote='';
  S.fitQuad=null;S.fitManual=false;S.fitDirty=true;
  var ocrR=$('ocrResults');if(ocrR)ocrR.innerHTML='';var aiM=$('aiMsg');if(aiM)aiM.textContent='';
  var sc=$('sceneChips');if(sc)sc.innerHTML='';var sm=$('sceneMsg');if(sm)sm.textContent='';if(typeof renderEditPanel==='function')renderEditPanel();
@@ -273,7 +273,7 @@ $('undoBtn').addEventListener('click',function(){
  var m=S.tapOrder.pop();if(m)S.pts[m].pop();S.fitManual=false;drawMeasure();buildModel();renderOverlay();
 });
 $('clearBtn').addEventListener('click',function(){
- S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];S.sceneQuad=null;S.sceneSel=null;S.sceneAssumption='';S.measureNote='';S.fitQuad=null;S.fitManual=false;S.fitDirty=true;renderOcrChips();renderSceneChips();drawMeasure();buildModel();renderOverlay();
+ S.pts={cal:[],width:[],height:[],diag:[]};S.tapOrder=[];S.autoBox=null;S.ocrSel=[];S.sceneQuad=null;S.sceneSel=null;S.editType=null;S.sceneAssumption='';S.measureNote='';S.fitQuad=null;S.fitManual=false;S.fitDirty=true;renderOcrChips();renderSceneChips();drawMeasure();buildModel();renderOverlay();
 });
 ['calInches','manWFt','manWIn','manHFt','manHIn'].forEach(function(id){
  $(id).addEventListener('input',function(){if(id!=='calInches')S.fitManual=false;drawMeasure();buildModel();renderOverlay()});
@@ -1875,27 +1875,28 @@ function analyzePhoto(auto){
  try{px=x.getImageData(0,0,W,H).data}
  catch(e){sceneMsg('Scene analysis could not read this photo. Manual measuring below still works.');return null}
  var res=sceneAnalyzePixels(px,W,H);
- S.scene=res;S.sceneSel=null;S.sceneUndo=[];S.measureNote='';
+ S.scene=res;S.sceneSel=null;S.editType=null;S.addType=null;S.sceneUndo=[];S.measureNote='';
  prepareSceneElements();
  S.sceneOrig=cloneScene();
  renderSceneChips();renderEditPanel();drawMeasure();
  if(!res.elements.length){
    sceneMsg('I could not clearly see a door, wall, floor, window or stairs in this photo. '+
      'Straight-on, well-lit photos work best. You can add a door, window or steps yourself in the edit panel below, or measure manually.');
-   editMsg('We did not find a door, window or steps. Tap + Add Door / Window / Steps and drag a box on the photo, or measure with your tape.');
+   editMsg('We did not find a door, window or steps. Pick a type above, tap Add, and drag a box on the photo — or measure with your tape.');
    return res;
  }
  var names=res.elements.map(function(e){
    return e.label.toLowerCase()+(e.where?' '+e.where:'')+' ('+e.conf+'%)';
  });
  sceneMsg('I see: '+names.join(', ')+'. Check them in “Check What We Found — Edit It Yourself” below: fix the measurements or boxes before you pick a design.');
- editMsg('We found these. Tap one, type your exact measurements, drag its box, change what it is, delete it, or add one we missed — then tap Looks Right.');
+ editMsg('Pick one type above, then edit one object at a time: type its exact measurements, drag its box, change what it is, delete it, or add one we missed — then tap Looks Right.');
  if(auto!==false){
    var specific=res.elements.filter(function(e){
      return e.type==='door'||e.type==='window'||e.type==='stairs'||e.type==='opening';
    });
    var best=specific.length?specific[0]:res.elements[0];
-   if(best&&best.conf>=55){S.sceneSel=res.elements.indexOf(best);arrangeScene(best,true);renderEditPanel()}
+   if(best&&best.conf>=55){S.editType=best.type;S.sceneSel=res.elements.indexOf(best);arrangeScene(best,true);renderEditPanel()}
+   else if(best){S.editType=best.type;S.sceneSel=res.elements.indexOf(best);renderSceneChips();renderEditPanel();drawMeasure()}
  }
  return res;
 }
@@ -1904,20 +1905,25 @@ function renderSceneChips(){
  if(!S.scene||!S.scene.elements.length)return;
  S.scene.elements.forEach(function(el,i){
    var b=document.createElement('button');b.type='button';
-   b.className='scenechip'+(S.sceneSel===i?' sel':'');
+   var chipActive=S.editType&&el.type===S.editType;
+   b.className='scenechip'+(S.sceneSel===i?' sel':'')+(chipActive?'':' dim');
+   b.disabled=!chipActive;b.setAttribute('aria-disabled',chipActive?'false':'true');
+   b.title=chipActive?'Tap to edit this one':'Pick '+(TYPE_NAMES[el.type]||el.type)+' in Check What We Found to edit this';
    b.style.borderColor=SCENE_COLORS[el.type]||'#888';
    b.innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+
-     el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'%'))+'<small>'+fmtIn(elW(el))+' × '+fmtIn(elH(el))+' · tap to edit</small>';
+     el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'%'))+'<small>'+fmtIn(elW(el))+' × '+fmtIn(elH(el))+(chipActive?' · tap to edit':' · pick its type below to edit')+'</small>';
    b.addEventListener('click',function(){selectElement(i,true)});
    wrap.appendChild(b);
  });
  if(S.scene.elements.some(function(e){return e.type==='door'})){
-   var rb=document.createElement('button');rb.type='button';rb.className='scenechip';
+   var rb=document.createElement('button');rb.type='button';
+   var rbOn=S.editType==='door'&&selectedEl()&&selectedEl().type==='door';
+   rb.className='scenechip'+(rbOn?'':' dim');rb.disabled=!rbOn;
    rb.style.borderColor='#3fae5a';
-   rb.innerHTML='<span class="scenedot" style="background:#3fae5a"></span>Railing beside door<small>place railing next to the door</small>';
+   rb.innerHTML='<span class="scenedot" style="background:#3fae5a"></span>Railing beside door<small>'+(rbOn?'place railing next to the selected door':'pick Door and one door below first')+'</small>';
    rb.addEventListener('click',function(){
-     var door=S.scene.elements.filter(function(e){return e.type==='door'})[0];
-     arrangeScene(door,false,'railing-beside-door');
+     var door=selectedEl();
+     if(door&&door.type==='door')arrangeScene(door,false,'railing-beside-door');
    });
    wrap.appendChild(rb);
  }
@@ -1944,7 +1950,7 @@ function setMeasureLinesFromQuad(q){
 function arrangeScene(el,auto,variant){
  if(!el||!S.img)return;
  var idx=S.scene?S.scene.elements.indexOf(el):-1;
- S.sceneSel=idx;S.sceneAssumption='';
+ S.editType=el.type;S.sceneSel=idx;S.sceneAssumption='';
  var ppi=ppiNow(),q=el.quad.map(function(p){return{x:p.x,y:p.y}}),msg='';
  initElementMeasures(el);
  if(el.type==='door'&&variant!=='railing-beside-door'){
@@ -2046,7 +2052,10 @@ function drawSceneOverlay(x,c){
  if(!S.scene||!S.scene.elements)return;
  S.scene.elements.forEach(function(el,i){
    var col=SCENE_COLORS[el.type]||'#fff',sel=S.sceneSel===i;
+   var sameType=S.editType&&el.type===S.editType;
+   if(!sameType&&!S.showOtherTypes)return;
    x.save();
+   x.globalAlpha=sel?1:(sameType?0.8:0.16);
    x.strokeStyle=col;x.lineWidth=sel?Math.max(5,c.width/170):Math.max(3,c.width/300);
    x.setLineDash(sel?[]:[14,9]);
    x.beginPath();
@@ -2055,6 +2064,7 @@ function drawSceneOverlay(x,c){
      else x.lineTo(p.x*c.width,p.y*c.height);
    });
    x.closePath();x.stroke();x.setLineDash([]);
+   if(!sameType){x.restore();return}
    var label=el.label+' '+(el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited':el.conf+'%'))+' · '+fmtIn(elW(el))+'×'+fmtIn(elH(el))+(el.type==='stairs'?(' · '+elSteps(el)+' steps'):'');
    x.font='bold '+Math.max(16,c.width/46)+'px Arial';x.textAlign='left';
    var tw=x.measureText(label).width+24;
@@ -2085,10 +2095,52 @@ function drawSceneOverlay(x,c){
 
 /* ---------- editable detection review: edit measurements before design ---------- */
 var TYPE_NAMES={door:'Door',window:'Window',stairs:'Steps',wall:'Wall',floor:'Floor',opening:'Opening'};
+var TYPE_ORDER=['door','window','stairs','wall','floor','opening'];
+/* Pure invariant: at most one type chosen, at most one object selected,
+   and a selected object always belongs to the chosen type. */
+function normalizeSingleSelection(elements,editType,sel){
+ if(TYPE_ORDER.indexOf(editType)<0)editType=null;
+ if(sel==null||!elements||!elements[sel])sel=null;
+ else if(!editType)editType=elements[sel].type;
+ else if(elements[sel].type!==editType)sel=null;
+ return{editType:editType,sel:sel};
+}
+function enforceSingleSelection(){
+ var norm=normalizeSingleSelection(S.scene?S.scene.elements:[],S.editType,S.sceneSel);
+ S.editType=norm.editType;S.sceneSel=norm.sel;
+ return norm;
+}
+function typeCount(t){return S.scene?S.scene.elements.filter(function(e){return e.type===t}).length:0}
+function firstIndexOfType(t){
+ if(!S.scene)return null;
+ for(var i=0;i<S.scene.elements.length;i++)if(S.scene.elements[i].type===t)return i;
+ return null;
+}
+function selectionStatusText(){
+ if(!S.editType)return 'Pick a type above first — Door, Window, Steps, Wall, Floor or Opening.';
+ var total=typeCount(S.editType),el=selectedEl();
+ if(!el)return 'Editing type: '+TYPE_NAMES[S.editType]+' — none picked yet. '+
+   (total?('Tap one '+TYPE_NAMES[S.editType].toLowerCase()+' below.'):('We found none. Tap + Add '+TYPE_NAMES[S.editType]+' to add one yourself.'));
+ var pos=0,seen=0;
+ S.scene.elements.forEach(function(e,i){if(e.type===S.editType){seen++;if(i===S.sceneSel)pos=seen}});
+ return 'Editing: '+TYPE_NAMES[S.editType]+' '+pos+' of '+total+' — '+el.label+'. Only this one is selected.';
+}
+function setEditType(t,announce){
+ if(TYPE_ORDER.indexOf(t)<0)return;
+ S.editType=t;S.sceneSel=null;S.addType=null;S.editDrag=null; /* switching clears the old selection */
+ S.sceneSel=firstIndexOfType(t); /* then exactly one of the new type, if any */
+ renderSceneChips();renderEditPanel();drawMeasure();
+ if(announce!==false){
+  var el=selectedEl();
+  editMsg(el?(TYPE_NAMES[t]+' picked. Editing one at a time: '+el.label+' is selected. Tap another '+TYPE_NAMES[t].toLowerCase()+' to switch to it.')
+            :(TYPE_NAMES[t]+' picked. We found none — tap + Add '+TYPE_NAMES[t]+' and drag a box on the photo.'));
+ }
+}
+
 function cloneScene(){return S.scene?JSON.parse(JSON.stringify(S.scene)):null}
 function pushSceneUndo(){
  if(!S.scene)return;
- S.sceneUndo.push(JSON.stringify({scene:S.scene,sel:S.sceneSel,w:S.widthIn,h:S.heightIn,note:S.measureNote}));
+ S.sceneUndo.push(JSON.stringify({scene:S.scene,sel:S.sceneSel,editType:S.editType,w:S.widthIn,h:S.heightIn,note:S.measureNote}));
  if(S.sceneUndo.length>30)S.sceneUndo.shift();
 }
 function sceneScalePpi(){
@@ -2184,9 +2236,11 @@ function applyEditedToPlacement(el,announce){
 function editMsg(t){var e=$('editMsg');if(e)e.textContent=t}
 function selectedEl(){return (S.scene&&S.sceneSel!=null)?S.scene.elements[S.sceneSel]:null}
 function selectElement(i,announce){
- S.sceneSel=i;var el=selectedEl();
+ var target=S.scene?S.scene.elements[i]:null;
+ if(!target){S.sceneSel=null;renderSceneChips();renderEditPanel();drawMeasure();return}
+ S.editType=target.type;S.sceneSel=i;S.addType=null;var el=selectedEl();
  renderSceneChips();renderEditPanel();drawMeasure();
- if(el&&announce)editMsg(el.label+' selected. Type your exact measurements below, or drag its box on the photo.');
+ if(el&&announce)editMsg(el.label+' selected — only this one. Type your exact measurements below, or drag its box on the photo.');
 }
 function ftInInputs(prefix,label,totalIn){
  var ft=Math.floor(totalIn/12),inn=Math.round((totalIn-ft*12)*4)/4;
@@ -2197,17 +2251,42 @@ function readFtIn(prefix){
  var f=parseFloat(($(prefix+'Ft')||{}).value)||0,i=parseFloat(($(prefix+'In')||{}).value)||0;
  return f*12+i;
 }
+function renderEditTypeSelector(){
+ var wrap=$('editTypeSelector');if(!wrap)return;
+ wrap.innerHTML='';
+ TYPE_ORDER.forEach(function(t){
+  var n=typeCount(t),b=document.createElement('button');b.type='button';
+  b.className='edittypebtn'+(S.editType===t?' sel':'');
+  b.setAttribute('aria-pressed',S.editType===t?'true':'false');
+  b.innerHTML=TYPE_NAMES[t]+' ('+n+')<small>'+(n===1?'1 found':n+' found')+'</small>';
+  b.addEventListener('click',function(){setEditType(t,true)});
+  wrap.appendChild(b);
+ });
+ var st=$('editSelectionStatus');if(st)st.textContent=selectionStatusText();
+ var add=$('editAddBtn');
+ if(add)add.textContent=S.editType?('+ Add '+TYPE_NAMES[S.editType]):'+ Add — pick a type first';
+ var tog=$('showOtherTypes');if(tog)tog.checked=!!S.showOtherTypes;
+}
 function renderEditPanel(){
  var list=$('editList'),ed=$('editEditor');if(!list||!ed)return;
+ enforceSingleSelection();
  var btn=$('editBoxesBtn');
  if(btn){btn.textContent='Edit Boxes on Photo: '+(S.editMode?'On — drag boxes':'Off');btn.setAttribute('aria-pressed',S.editMode?'true':'false')}
+ renderEditTypeSelector();
  list.innerHTML='';
  if(!S.scene||!S.scene.elements.length){
-  ed.innerHTML='<p class="muted">Nothing detected yet. Scan a photo above, or tap <strong>+ Add Door / Window / Steps</strong> and drag a box on the photo yourself.</p>';
+  ed.innerHTML='<p class="muted">Nothing detected yet. Scan a photo above, or pick a type, tap <strong>Add</strong>, and drag a box on the photo yourself.</p>';
   return;
  }
  prepareSceneElements();
+ if(!S.editType){
+  ed.innerHTML='<p class="muted"><strong>Pick a type above first</strong> — Door, Window, Steps, Wall, Floor or Opening. Then you edit one object at a time.</p>';
+  return;
+ }
+ var shown=0;
  S.scene.elements.forEach(function(el,i){
+  if(el.type!==S.editType)return; /* only the chosen type is listed/selectable */
+  shown++;
   var b=document.createElement('button');b.type='button';
   b.className='edititem'+(S.sceneSel===i?' sel':'');
   var tag=el.added?'<span class="editedbadge">added by you</span>':
@@ -2216,11 +2295,13 @@ function renderEditPanel(){
    '<small>'+fmtIn(elW(el))+' wide × '+fmtIn(elH(el))+' high'+
    (el.type==='stairs'?(' · '+elSteps(el)+' steps · about '+Math.round(el.angle||35)+'°'):'')+
    ' · tap to edit measurements</small>';
+  b.dataset.index=i;b.setAttribute('aria-pressed',S.sceneSel===i?'true':'false');
   b.addEventListener('click',function(){selectElement(i,true)});
   list.appendChild(b);
  });
+ if(!shown)list.innerHTML='<p class="muted">No '+TYPE_NAMES[S.editType].toLowerCase()+' found in this photo. Tap <strong>+ Add '+TYPE_NAMES[S.editType]+'</strong> below and drag a box around it, or pick another type above.</p>';
  var el=selectedEl();
- if(!el){ed.innerHTML='<p class="muted"><strong>Tap an item above</strong> to edit its measurements.</p>';return}
+ if(!el){ed.innerHTML='<p class="muted"><strong>Pick one '+TYPE_NAMES[S.editType].toLowerCase()+' above</strong> to edit its measurements. One at a time.</p>';return}
  var stepsHtml='';
  if(el.type==='stairs'){
   stepsHtml='<div class="editfields">'+
@@ -2230,7 +2311,8 @@ function renderEditPanel(){
    '<label>Total run (inches)<input id="edRun" type="number" inputmode="decimal" min="6" step="1" value="'+Math.round(el.runIn||elSteps(el)*(el.treadIn||11))+'"></label></div>';
  }
  ed.innerHTML=
-  '<h4 style="margin:14px 0 4px">Edit measurements: '+el.label+'</h4>'+
+  '<h4 style="margin:14px 0 4px">'+selectionStatusText()+'</h4>'+
+  '<p class="muted">Edit this one object\'s measurements:</p>'+
   '<div class="compare" id="edCompare"></div>'+
   '<div class="editfields">'+ftInInputs('edW','Width',elW(el))+ftInInputs('edH','Height',elH(el))+'</div>'+
   stepsHtml+
@@ -2246,11 +2328,11 @@ function renderEditPanel(){
   var b=document.createElement('button');b.type='button';
   b.className='typebtn'+(el.type===t?' sel':'');b.textContent=TYPE_NAMES[t];
   b.addEventListener('click',function(){
-   pushSceneUndo();el.type=t;el.edited=true;
+   pushSceneUndo();el.type=t;el.edited=true;S.editType=t;S.addType=null; /* selector follows this one object */
    if(t==='stairs'&&el.autoSteps==null){el.autoSteps=4;el.riseIn=7;el.treadIn=11;el.runIn=44;el.subtype='porch'}
    renumberScene();applyEditedToPlacement(el,false);
    renderSceneChips();renderEditPanel();drawMeasure();
-   editMsg('Changed to '+el.label+'. Measurements kept: '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+'.');
+   editMsg('Changed to '+el.label+' — now editing '+TYPE_NAMES[t]+', this one object only. Measurements kept: '+fmtIn(elW(el))+' × '+fmtIn(elH(el))+'.');
   });
   types.appendChild(b);
  });
@@ -2300,21 +2382,23 @@ function renderEditPanel(){
   editMsg(el.label+' reset to what we measured: '+fmtIn(el.autoW)+' × '+fmtIn(el.autoH)+'.');
  });
  $('edDelete').addEventListener('click',function(){
-  pushSceneUndo();var name=el.label;
-  S.scene.elements.splice(S.sceneSel,1);S.sceneSel=S.scene.elements.length?0:null;
+  pushSceneUndo();var name=el.label,delType=el.type;
+  S.scene.elements.splice(S.sceneSel,1);
+  S.editType=delType;S.sceneSel=firstIndexOfType(delType);
   renumberScene();S.measureNote=editedSummary();
   renderSceneChips();renderEditPanel();drawMeasure();
-  editMsg(name+' deleted. '+(S.scene.elements.length?'Tap another item to edit it.':'Add one yourself below if needed.'));
+  editMsg(name+' deleted. '+(selectedEl()?('Now editing '+selectedEl().label+' — one at a time.'):('No '+TYPE_NAMES[delType].toLowerCase()+' left. Add one below or pick another type above.')));
  });
 }
 function renderEditListOnly(){
  /* refresh list labels without stealing focus from the measurement inputs */
  var list=$('editList');if(!list||!S.scene)return;
  var items=list.querySelectorAll('.edititem');
- S.scene.elements.forEach(function(el,i){
-  if(!items[i])return;
+ items.forEach(function(item){
+  var i=+item.dataset.index,el=S.scene.elements[i];
+  if(!el)return;
   var tag=el.added?'added by you':((el.userW>0||el.userH>0||el.userSteps>0)?'edited by you':el.conf+'% sure');
-  items[i].innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+el.label+' — '+tag+
+  item.innerHTML='<span class="scenedot" style="background:'+(SCENE_COLORS[el.type]||'#888')+'"></span>'+el.label+' — '+tag+
    '<small>'+fmtIn(elW(el))+' wide × '+fmtIn(elH(el))+' high'+
    (el.type==='stairs'?(' · '+elSteps(el)+' steps · about '+Math.round(el.angle||35)+'°'):'')+
    ' · tap to edit measurements</small>';
@@ -2340,8 +2424,9 @@ function canvasPoint(e){
 function editPointerDown(e){
  var p=canvasPoint(e);
  if(S.addType){
+  if(!S.editType||S.addType!==S.editType){S.addType=null;editMsg('Pick a type above first — Add only adds that type.');return true}
   pushSceneUndo();
-  S.editDrag={kind:'add',type:S.addType,start:p,cur:p};
+  S.editDrag={kind:'add',type:S.editType,start:p,cur:p};
   try{e.target.setPointerCapture(e.pointerId)}catch(err){}
   return true;
  }
@@ -2359,6 +2444,7 @@ function editPointerDown(e){
  }
  var best=null,bestArea=1e9;
  S.scene.elements.forEach(function(cand,i){
+  if(!S.editType||cand.type!==S.editType)return; /* only chosen type is selectable on photo */
   var b=cand.box;
   if(p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1){
    var area=(b.x1-b.x0)*(b.y1-b.y0);
@@ -2414,7 +2500,7 @@ function editPointerUp(e){
    el.slopeLine=[{x:x0,y:y1},{x:x1,y:y0}]}
   S.scene.elements.push(el);
   prepareSceneElements();renumberScene();
-  S.addType=null;S.editMode=true;
+  S.addType=null;S.editMode=true;S.editType=el.type;
   S.sceneSel=S.scene.elements.length-1;
   applyEditedToPlacement(el,false);
   renderSceneChips();renderEditPanel();drawMeasure();
@@ -2430,14 +2516,14 @@ function editPointerUp(e){
  var eb=$('editBoxesBtn');
  if(eb)eb.addEventListener('click',function(){
   S.editMode=!S.editMode;S.addType=null;renderEditPanel();drawMeasure();
-  editMsg(S.editMode?'Box editing is ON. Tap a door, window or steps box on the photo to select it, drag to move it, drag a corner dot to resize it.':'Box editing is off. Tapping the photo goes back to tape-measure points.');
+  editMsg(S.editMode?('Box editing is ON for '+(S.editType?TYPE_NAMES[S.editType]:'the type you pick')+' only. Tap one box of that type to select it, drag to move it, drag a corner dot to resize it. Other types cannot be selected.'):('Box editing is off. Tapping the photo goes back to tape-measure points.'));
   if(S.editMode)$('measureCanvas').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
  });
  var ub=$('editUndoBtn');
  if(ub)ub.addEventListener('click',function(){
   var prev=S.sceneUndo.pop();
   if(!prev){editMsg('Nothing to undo yet.');return}
-  var st=JSON.parse(prev);S.scene=st.scene;S.sceneSel=st.sel;
+  var st=JSON.parse(prev);S.scene=st.scene;S.sceneSel=st.sel;S.editType=st.editType||null;S.addType=null;enforceSingleSelection();
   S.widthIn=st.w;S.heightIn=st.h;S.measureNote=st.note||'';
   prepareSceneElements();syncManualFields();
   var el=selectedEl();if(el)applyEditedToPlacement(el,false);
@@ -2448,27 +2534,40 @@ function editPointerUp(e){
  if(rb)rb.addEventListener('click',function(){
   if(!S.sceneOrig){editMsg('Nothing auto-detected to reset to yet. Scan a photo first.');return}
   pushSceneUndo();
-  S.scene=JSON.parse(JSON.stringify(S.sceneOrig));S.sceneSel=null;S.measureNote='';
-  prepareSceneElements();renderSceneChips();renderEditPanel();drawMeasure();
-  editMsg('Reset to what we auto-detected. Tap an item to check or edit it.');
+  S.scene=JSON.parse(JSON.stringify(S.sceneOrig));S.sceneSel=null;S.addType=null;S.measureNote='';
+  prepareSceneElements();
+  var firstSpecific=S.scene.elements.filter(function(e){return e.type==='door'||e.type==='window'||e.type==='stairs'||e.type==='opening'})[0]||S.scene.elements[0];
+  S.editType=firstSpecific?firstSpecific.type:null;
+  S.sceneSel=S.editType?firstIndexOfType(S.editType):null;
+  renderSceneChips();renderEditPanel();drawMeasure();
+  editMsg('Reset to what we auto-detected. '+(selectedEl()?('Editing '+selectedEl().label+' — one type, one object at a time.'):'Pick a type above to start.'));
  });
- document.querySelectorAll('[data-addtype]').forEach(function(b){
-  b.addEventListener('click',function(){
-   if(!S.img){editMsg('Scan or upload a photo in Step 1 first, then add the door, window or steps on it.');return}
-   S.addType=b.dataset.addtype;S.editMode=true;renderEditPanel();
-   editMsg('Now drag a box around the '+TYPE_NAMES[S.addType].toLowerCase()+' on the photo below — or just tap where it is.');
-   $('measureCanvas').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
-  });
+ var addBtn=$('editAddBtn');
+ if(addBtn)addBtn.addEventListener('click',function(){
+  if(!S.editType){editMsg('Pick a type above first — Door, Window, Steps, Wall, Floor or Opening. Add only adds that type.');
+   var sel=$('editTypeSelector');if(sel)sel.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});return}
+  if(!S.img){editMsg('Scan or upload a photo in Step 1 first, then add the '+TYPE_NAMES[S.editType].toLowerCase()+' on it.');return}
+  S.addType=S.editType;S.editMode=true;renderEditPanel();
+  editMsg('Adding one '+TYPE_NAMES[S.editType].toLowerCase()+'. Drag a box around it on the photo — or just tap where it is. It becomes the one selected object.');
+  $('measureCanvas').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
+ });
+ var showTog=$('showOtherTypes');
+ if(showTog)showTog.addEventListener('change',function(){
+  S.showOtherTypes=showTog.checked;drawMeasure();
+  editMsg(S.showOtherTypes?'Other types show faintly for context. Only '+(S.editType?TYPE_NAMES[S.editType]:'the type you pick')+' can be selected.'
+                           :'Other types are hidden. Only '+(S.editType?TYPE_NAMES[S.editType]:'the type you pick')+' shows and can be selected.');
  });
  var cb=$('editConfirmBtn');
  if(cb)cb.addEventListener('click',function(){
+  enforceSingleSelection();
   var el=selectedEl();
-  if(!el&&S.scene&&S.scene.elements.length){
-   var specific=S.scene.elements.filter(function(e){return e.type==='door'||e.type==='window'||e.type==='stairs'||e.type==='opening'});
-   el=specific.length?specific[0]:S.scene.elements[0];
-   S.sceneSel=S.scene.elements.indexOf(el);
+  if(!el){
+   editMsg(S.editType?('Pick one '+TYPE_NAMES[S.editType].toLowerCase()+' first — one object at a time — then tap Looks Right. Or tap Skip to measure yourself.')
+                     :'Pick a type above first — Door, Window, Steps, Wall, Floor or Opening — then pick one object. Or tap Skip to measure yourself.');
+   var panel=$('editPanel');if(panel)panel.scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'});
+   return;
   }
-  if(el)arrangeScene(el,false);
+  arrangeScene(el,false); /* placement = the single selected object */
   S.measureNote=editedSummary();renderQuote();
   goStep(3);
  });
@@ -2482,7 +2581,7 @@ if(analyzeBtnEl)analyzeBtnEl.addEventListener('click',function(){analyzePhoto(fa
 
 
 /* ---------- init ---------- */
-renderCatalog();renderDesignResult();drawMeasure();renderOverlay();renderQuote();
+renderCatalog();renderDesignResult();renderEditPanel();drawMeasure();renderOverlay();renderQuote();
 /* ?design=spiral|straight-stairs|porch-railing|steel-frame|custom-fabrication
    (from the Our Work gallery "Recreate This Design" buttons) preselects the
    design and jumps straight to the Design step. */

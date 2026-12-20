@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Design Studio — Scan, Measure &amp; 3D Design | Charlie Ornamental LLC</title><meta property="og:type" content="website"><meta property="og:site_name" content="Charlie Ornamental LLC"><meta property="og:title" content="Design Studio — Scan, Measure & Design in 3D | Charlie Ornamental LLC"><meta property="og:description" content="Custom railings, fences, gates, security doors, window guards, spiral and metal stairs, structural steel and welding repair — fabricated and installed in Upper Marlboro, MD since 2005. Call (240) 690-5523."><meta property="og:url" content="https://charlieornamental.github.io/design.html"><meta property="og:image" content="https://charlieornamental.github.io/images/og-logo.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Charlie Ornamental LLC logo"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Design Studio — Scan, Measure & Design in 3D | Charlie Ornamental LLC"><meta name="twitter:description" content="Custom railings, fences, gates, security doors, window guards, spiral and metal stairs, structural steel and welding repair — fabricated and installed in Upper Marlboro, MD since 2005. Call (240) 690-5523."><meta name="twitter:image" content="https://charlieornamental.github.io/images/og-logo.png">
 <meta name="description" content="Scan your house or project area, measure it with your tape measure in the photo, pick a Charlie Ornamental design, and see it in 3D and on your photo. Call (240) 690-5523.">
-<link rel="icon" href="images/logo.png"><link rel="stylesheet" href="style.css?v=60"><link rel="stylesheet" href="design.css?v=61"></head><body>
+<link rel="icon" href="images/logo.png"><link rel="stylesheet" href="style.css?v=60"><link rel="stylesheet" href="design.css?v=62"></head><body>
 <a class="skip-link" href="#main">Skip to main content</a>
 <header id="top"><a class="brandwrap" href="index.html"><img src="images/logo.png" alt="Charlie Ornamental LLC logo"><span class="brand">Charlie Ornamental LLC<small>Welding &amp; Ornamental Iron · Upper Marlboro, MD</small></span></a>
 <button id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"><span aria-hidden="true">☰</span> Menu</button>
@@ -87,21 +87,23 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <canvas class="stage" id="measureCanvas"></canvas>
 <div class="aitools editpanel" id="editPanel">
 <h3>Check What We Found — Edit It Yourself</h3>
-<p class="muted"><strong>We found these doors, windows and steps. Fix anything wrong before you pick a design.</strong> Tap an item, type your exact measurements, drag its box on the photo, change what it is, delete it, or add one we missed. Your typed measurements win over our estimate.</p>
+<p class="muted"><strong>Pick one kind of object first, then edit one object at a time.</strong> Only that kind can be selected or edited. Fix anything wrong before you pick a design. Your typed measurements win over our estimate.</p>
+<p class="editstep"><strong>1 · What do you want to edit?</strong></p>
+<div class="edittypegrid" id="editTypeSelector" role="group" aria-label="Pick one type of object to edit"></div>
+<label class="toggle showothers"><input type="checkbox" id="showOtherTypes" checked> Show other kinds faintly on the photo (for context — they can't be selected)</label>
+<p class="editstatus" id="editSelectionStatus" role="status" aria-live="polite">Pick a type above first.</p>
 <p class="muted" id="editMsg" role="status" aria-live="polite">Scan a photo and the doors, windows and steps we find will be listed here for you to check.</p>
-<div class="editlist" id="editList" aria-label="Detected doors windows and steps"></div>
+<p class="editstep"><strong>2 · Pick one object</strong></p>
+<div class="editlist" id="editList" aria-label="Objects of the chosen type"></div>
 <div id="editEditor"></div>
 <div class="btnrow">
 <button class="bigbtn alt" id="editBoxesBtn" type="button" aria-pressed="false">Edit Boxes on Photo: Off</button>
 <button class="bigbtn alt" id="editUndoBtn" type="button">Undo Last Edit</button>
 <button class="bigbtn alt" id="editResetBtn" type="button">Reset to Auto-Detected</button>
 </div>
-<p class="muted"><strong>Add something we missed:</strong> tap a button, then drag a box around it on the photo below.</p>
+<p class="muted"><strong>Add one we missed:</strong> this adds the kind you picked above. Tap the button, then drag a box around it on the photo.</p>
 <div class="btnrow addrow">
-<button class="bigbtn alt" type="button" data-addtype="door">+ Add Door</button>
-<button class="bigbtn alt" type="button" data-addtype="window">+ Add Window</button>
-<button class="bigbtn alt" type="button" data-addtype="stairs">+ Add Steps</button>
-<button class="bigbtn alt" type="button" data-addtype="opening">+ Add Opening</button>
+<button class="bigbtn alt" type="button" id="editAddBtn">+ Add Door</button>
 </div>
 <div class="btnrow">
 <button class="bigbtn" id="editConfirmBtn" type="button">Looks Right — Pick My Design →</button>
@@ -232,5 +234,5 @@ Take a picture of your porch, yard, gate, window, door or stairs with your tape 
 <button id="toTop" aria-label="Back to top" title="Back to top">↑<span class="sr-only">Back to top</span></button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="script.js?v=60"></script>
-<script src="design.js?v=61"></script>
+<script src="design.js?v=62"></script>
 </body></html>
