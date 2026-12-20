@@ -596,3 +596,16 @@ footer::before{top:-10px;transform:scaleY(-1)}
 .iconimg{width:52px;height:52px}
 .filterchip .iconimg{width:52px;height:52px}
 .filterchip .symlab{display:block}
+
+/* Logo color scheme: navy, red, white (Jawanza) */
+:root{--navy:#1b1f4b;--logo-red:#ed1c24;--accent:#ed1c24;--accent2:#ffffff;--bg:#f4f5fa;--panel:#ffffff;--panel2:#eceef7;--text:#1b1f4b;--muted:#4a4f7a;--border:#c9cde4}
+body{background:linear-gradient(180deg,#ffffff,#eceef7);color:var(--navy)}
+header{background:rgba(255,255,255,.96)!important;border-bottom:3px solid var(--logo-red)!important}
+.brand,.brand small{color:var(--navy)!important}
+h1,h2,h3{color:var(--navy)}
+a{color:var(--logo-red)}
+.btn,button[type=submit],.bigbtn{background:linear-gradient(180deg,#ff3b42,#d31019)!important;color:#fff!important;border-color:#a50d15!important}
+.btn.alt,.bigbtn.alt{background:linear-gradient(180deg,#2a2f66,#1b1f4b)!important;color:#fff!important;border-color:#12143a!important}
+footer{background:var(--navy)!important;color:#fff!important;border-top:4px solid var(--logo-red)}
+footer a,footer p,footer strong{color:#fff!important}
+section,.card,.panel{background:rgba(255,255,255,.82)}
